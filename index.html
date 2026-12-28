@@ -88,7 +88,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-12</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-13</span></p>
       <button type="button" class="btn" id="installBtn">ثبّت على الشاشة الرئيسية</button>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
       <button type="button" class="btn" id="repairBtn" style="font-weight:700;border-color:var(--accent)">🛠️ إصلاح/تحديث الموقع</button>
@@ -536,7 +536,7 @@ var S={
   sourceLang:"ru",diag:[],anonToken:"",ownerId:"",image:"",relatedKind:"",
   autoMini:true,miniByUser:false,wakeLock:null,searchResults:[],
   externalSource:"",subCandidates:[],subCandidateIdx:-1,subMatchNote:"",
-  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,bufferSource:null,prefetch:null,source:"",testUntil:0,duckTimer:null,duckPlayer:null,vkVolumeAck:false,vkMuteAck:false,prevVkMuted:null,playerSrc:"",testAudio:null,duckStartedAt:0,duckWarned:false,audioCtx:null,gainNode:null,statusBase:"",speaker:"male",lastSpeakerIdx:-10,speakerByName:{}}
+  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,bufferSource:null,prefetch:null,source:"",testUntil:0,testSeq:0,testStatusUntil:0,autoRate:0,currentRate:0,duckTimer:null,duckPlayer:null,vkVolumeAck:false,vkMuteAck:false,prevVkMuted:null,playerSrc:"",testAudio:null,duckStartedAt:0,duckWarned:false,audioCtx:null,gainNode:null,statusBase:"",speaker:"male",lastSpeakerIdx:-10,speakerByName:{}}
 };
 function sourceName(lang){
   return lang==="ru"?"الروسية":lang==="en"?"الإنجليزية":lang==="ar"?"العربية":("بلغة "+(lang||"غير معروفة"));
@@ -1267,10 +1267,17 @@ function arabicVoice(){
   var voices=window.speechSynthesis.getVoices()||[];
   return voices.filter(function(v){return /^ar([\-_]|$)/i.test(v.lang||"")})[0]||null;
 }
-function setVoiceStatus(msg){
+function setVoiceStatus(msg,force){
+  /* A gender A/B test owns the status line until it ends, so the ducking
+     timer / cue narration cannot silently overwrite its confirmation. */
+  if(!force&&Date.now()<(S.voice.testStatusUntil||0))return;
   var el=$("voiceStatus");if(!el)return;
   S.voice.statusBase=msg||"";
   el.hidden=!msg;el.textContent=msg||"";
+}
+function setTestVoiceStatus(msg,holdMs){
+  S.voice.testStatusUntil=Date.now()+(holdMs||9000);
+  setVoiceStatus(msg,true);
 }
 function updateVoiceBtn(){
   var btn=$("voiceBtn");if(!btn)return;
@@ -1298,7 +1305,10 @@ function voiceBalanceText(){
     :" صوت الفيديو مضبوط على "+settings.originalVolume+"٪ وقوة العربية "+settings.voiceGain+"٪.";
   if(settings.voiceOffset)txt+=" مزامنة الصوت "+(settings.voiceOffset>0?"متقدمة +":"متأخرة ")+settings.voiceOffset.toFixed(1)+"ث.";
   if(S.ref)txt+=" سرعة الفيديو المكتشفة "+formatPlaybackRate(effectivePlaybackRate())+"x";
-  if(S.voice.on&&S.voice.currentRate)txt+=" وسرعة النطق الحالية "+formatPlaybackRate(S.voice.currentRate)+"x";
+  if(S.voice.currentRate){
+    var autoRate=S.voice.autoRate||S.voice.currentRate/(settings.voiceRate/100);
+    txt+="، سرعة النطق: تلقائية "+formatPlaybackRate(autoRate)+"x × تحكمك "+settings.voiceRate+"٪ = نهائية "+formatPlaybackRate(S.voice.currentRate)+"x";
+  }else txt+="، تحكمك في سرعة النطق "+settings.voiceRate+"٪";
   if(S.ref)txt+=".";
   if(S.voice.on&&S.ref&&!ack&&S.voice.duckStartedAt&&Date.now()-S.voice.duckStartedAt>2500){
     txt+=" مشغّل VK لسه ما أكدش "+(settings.muteOriginal?"الكتم":"خفض الصوت")+"؛ لو الأصلي لسه عالي اكتمه من زر الصوت في مشغّل VK نفسه.";
@@ -1437,7 +1447,7 @@ function cancelVoice(reset){
   disposeVoiceAudio(S.voice.audio);S.voice.audio=null;
   if(S.voice.bufferSource){try{S.voice.bufferSource.onended=null;S.voice.bufferSource.stop()}catch(e){}try{S.voice.bufferSource.disconnect()}catch(e){}S.voice.bufferSource=null}
   if(S.voice.prefetch){disposeVoiceAudio(S.voice.prefetch.audio);S.voice.prefetch=null}
-  S.voice.speaking=false;S.voice.testUntil=0;
+  S.voice.speaking=false;
   if(reset){S.voice.lastIdx=-1;S.voice.lastText=""}
 }
 function stopVoice(disable){
@@ -1527,7 +1537,7 @@ function effectivePlaybackRate(){
 }
 function snapPlaybackRate(rate){
   var common=[0.5,0.75,1,1.25,1.5,1.75,2];
-  for(var i=0;i<common.length;i++)if(Math.abs(rate-common[i])<=0.07)return common[i];
+  for(var i=0;i<common.length;i++)if(Math.abs(rate-common[i])<=0.12)return common[i];
   return Math.round(rate*20)/20;
 }
 function resetPlaybackRateDetection(keepRate){
@@ -1553,10 +1563,14 @@ function noteVkTimeSample(videoTime,nowMs){
   var measured=dtVideo/dtWall;
   if(!isFinite(measured)||measured<0.25||measured>3.5)return false;
   var previous=S.playbackRate||1;
-  var alpha=Math.abs(measured-previous)>0.35?0.75:0.4;
+  /* Hysteresis: integer-second VK clocks make a steady 1x read as
+     0.9/0.95/1.05; stay on the current common speed until the measured
+     rate is clearly away from it. */
+  if([0.5,0.75,1,1.25,1.5,1.75,2].indexOf(previous)>=0&&Math.abs(measured-previous)<=0.15)return false;
+  var alpha=Math.abs(measured-previous)>0.35?0.75:0.3;
   var smoothed=snapPlaybackRate(previous+(measured-previous)*alpha);
   smoothed=Math.max(0.25,Math.min(3,smoothed));
-  if(Math.abs(smoothed-previous)<0.03)return false;
+  if(Math.abs(smoothed-previous)<0.08)return false;
   S.playbackRate=smoothed;
   var changed=Math.abs(smoothed-previous)>=0.18;
   if(changed)S.rateChangedAt=nowMs;
@@ -1647,7 +1661,7 @@ function voiceStillCurrent(seq,cueIdx){
 }
 function finishVoice(seq){
   if(seq!==S.voice.seq)return;
-  S.voice.speaking=false;S.voice.audio=null;S.voice.bufferSource=null;S.voice.testUntil=0;
+  S.voice.speaking=false;S.voice.audio=null;S.voice.bufferSource=null;
   /* Keep the original ducked between cues while voice remains enabled,
      and immediately pick up the current cue so nothing waits or skips. */
   if(S.voice.on)setTimeout(function(){if(S.voice.on&&!S.voice.speaking)maybeSpeakArabic()},0);
@@ -1751,7 +1765,9 @@ function speakOnlineVoice(clean,rate,seq,cueIdx,gender){
           if(cueIdx>=0&&buffer&&isFinite(buffer.duration)){
             var avail=cueAvailableSeconds(cueIdx,voiceContext());
             var remainChunks=chunks.length-i;
-            dynRate=Math.max(rate,requiredVoiceRate(buffer.duration*remainChunks,avail));
+            var autoDyn=Math.max(S.voice.autoRate||0,autoVoiceRate(buffer.duration*remainChunks,avail));
+            S.voice.autoRate=autoDyn;
+            dynRate=finalVoiceRate(autoDyn);
           }
           S.voice.currentRate=dynRate;
           source.playbackRate.value=Math.max(0.7,Math.min(MAX_VOICE_RATE/pitch*1.4,dynRate/pitch));
@@ -1837,11 +1853,17 @@ function shortenSpokenText(text,maxChars){
   var sp=cut.lastIndexOf(" ");
   return (sp>10?cut.slice(0,sp):cut).trim();
 }
-function requiredVoiceRate(audioSeconds,availableSeconds){
+function autoVoiceRate(audioSeconds,availableSeconds){
   if(!isFinite(audioSeconds)||audioSeconds<=0)return 1;
-  var rate=audioSeconds/Math.max(0.4,availableSeconds);
-  rate*=settings.voiceRate/100;
-  return Math.max(0.85,Math.min(MAX_VOICE_RATE,rate));
+  return Math.max(0.85,Math.min(MAX_VOICE_RATE*2,audioSeconds/Math.max(0.4,availableSeconds)));
+}
+function finalVoiceRate(autoRate){
+  return Math.max(0.5,Math.min(MAX_VOICE_RATE,autoRate*settings.voiceRate/100));
+}
+function requiredVoiceRate(audioSeconds,availableSeconds){
+  var auto=autoVoiceRate(audioSeconds,availableSeconds);
+  S.voice.autoRate=auto;
+  return finalVoiceRate(auto);
 }
 function maybeSpeakArabic(force){
   if(!S.voice.on||!S.cues.length)return;
@@ -1894,14 +1916,30 @@ function maybeSpeakArabic(force){
 }
 function testVoiceGender(gender){
   /* Immediate A/B test from the user's own tap: element playbackRate with
-     preservesPitch=false is the reliable pitch path on Android Chrome. */
+     preservesPitch=false is the reliable pitch path on Android Chrome.
+     The status line is locked to the test until it ends, then normal
+     voice status/narration resumes without disabling voice translation. */
+  var label=gender==="female"?"امرأة":"رجل";
   var phrase=gender==="female"
     ?"أنا صوت امرأة، وهذه تجربة الترجمة الصوتية."
     :"أنا صوت رجل، وهذه تجربة الترجمة الصوتية.";
-  setVoiceStatus("بجهّز تجربة صوت "+(gender==="female"?"امرأة":"رجل")+"…");
+  var seq=++S.voice.testSeq;
+  S.voice.testUntil=Date.now()+12000;
+  setTestVoiceStatus("بجرّب صوت "+label+" دلوقتي…");
   ensureVoiceAudioGraph(null);
   if(S.voice.testAudio){disposeVoiceAudio(S.voice.testAudio);S.voice.testAudio=null}
+  function restoreAfterTest(msg){
+    if(seq!==S.voice.testSeq)return;
+    S.voice.testAudio=null;S.voice.testUntil=0;S.voice.testStatusUntil=0;
+    if(msg){setVoiceStatus(msg+voiceBalanceText());return}
+    if(S.voice.on){
+      S.voice.lastIdx=-1;S.voice.lastText="";
+      setVoiceStatus("خلصت تجربة صوت "+label+"، والترجمة الصوتية لسه مفعّلة."+voiceBalanceText());
+      maybeSpeakArabic(true);
+    }else setVoiceStatus("خلصت تجربة صوت "+label+". الترجمة الصوتية واقفة؛ اضغط تشغيل الترجمة الصوتية لبدء النطق."+voiceBalanceText());
+  }
   fetchVoiceBlob(phrase,0,1).then(function(url){
+    if(seq!==S.voice.testSeq)return;
     var audio=new Audio();
     audio.preload="auto";audio.volume=1;audio.src=url;
     audio.playbackRate=speakerPitch(gender);
@@ -1909,14 +1947,17 @@ function testVoiceGender(gender){
     ensureVoiceAudioGraph(audio);applyVoiceGain();
     S.voice.testAudio=audio;
     audio.onplaying=function(){
-      setVoiceStatus("دي تجربة صوت "+(gender==="female"?"امرأة":"رجل")+". جرّب الزر التاني وقارن الفرق."+voiceBalanceText());
+      if(seq!==S.voice.testSeq)return;
+      var dur=isFinite(audio.duration)&&audio.duration>0?audio.duration/Math.max(0.5,speakerPitch(gender)):4;
+      S.voice.testUntil=Date.now()+dur*1000+800;
+      setTestVoiceStatus("تجربة صوت "+label+" شغالة دلوقتي. جرّب الزر التاني وقارن الفرق.",dur*1000+1500);
     };
-    audio.onended=function(){if(S.voice.testAudio===audio)S.voice.testAudio=null};
-    audio.onerror=function(){setVoiceStatus("تجربة الصوت ما اشتغلتش؛ تأكد من الاتصال وصوت الجهاز وحاول تاني.")};
+    audio.onended=function(){restoreAfterTest("")};
+    audio.onerror=function(){restoreAfterTest("تجربة صوت "+label+" ما اشتغلتش: ملف الصوت ما اتشغّلش في المتصفح؛ تأكد من الاتصال وصوت الجهاز وحاول تاني.")};
     var pr;try{pr=audio.play()}catch(e){pr=null}
-    if(pr&&pr.catch)pr.catch(function(){setVoiceStatus("المتصفح منع تشغيل تجربة الصوت؛ اضغط الزر مرة تانية.")});
+    if(pr&&pr.catch)pr.catch(function(err){restoreAfterTest("تجربة صوت "+label+" ما اشتغلتش: المتصفح منع التشغيل ("+String(err&&err.name||"خطأ تشغيل")+")؛ اضغط الزر مرة تانية.")});
   }).catch(function(err){
-    setVoiceStatus("خدمة الصوت ما ردّتش لتجربة "+(gender==="female"?"المرأة":"الرجل")+" ("+String(err&&err.message||err).slice(0,100)+").");
+    restoreAfterTest("تجربة صوت "+label+" ما اشتغلتش: خدمة الصوت ما ردّتش بملف صالح ("+String(err&&err.message||err).slice(0,100)+").");
   });
 }
 function toggleVoice(){
@@ -2769,7 +2810,15 @@ $("voiceRate").oninput=function(e){
   settings.voiceRate=Number(e.target.value);
   $("voiceRateVal").textContent=settings.voiceRate+"٪";
   saveVoiceBalance();
-  if(S.voice.on){S.voice.lastIdx=-1;S.voice.lastText="";cancelVoice(true);maybeSpeakArabic(true)}
+  /* User factor applies on top of the automatic rate; recompute the
+     displayed final rate immediately and restart the current cue so the
+     change is heard now, not from some later cue. */
+  if(S.voice.autoRate)S.voice.currentRate=finalVoiceRate(S.voice.autoRate);
+  if(S.voice.on){
+    S.voice.lastIdx=-1;S.voice.lastText="";cancelVoice(true);
+    setVoiceStatus("سرعة صوت الترجمة بقت "+settings.voiceRate+"٪ من السرعة التلقائية، وبتتطبق على الجملة الحالية."+voiceBalanceText());
+    maybeSpeakArabic(true);
+  }else setVoiceStatus("سرعة صوت الترجمة بقت "+settings.voiceRate+"٪ من السرعة التلقائية؛ هتتطبق أول ما تشغّل الترجمة الصوتية."+voiceBalanceText());
 };
 $("voiceGender").onchange=function(e){
   settings.voiceGender=e.target.value;
@@ -2938,7 +2987,7 @@ try{
    A phone can keep an old shell or bad saved voice settings while a clean
    browser works. Repair clears only this site's caches + voice settings,
    keeps the current video to resume, and reloads once with a cache-buster. */
-var SHELL_VERSION="2026.12.28-12";
+var SHELL_VERSION="2026.12.28-13";
 function clearSiteCaches(){
   var jobs=[];
   if("caches" in window)jobs.push(caches.keys().then(function(keys){
@@ -2980,7 +3029,7 @@ function repairSite(){
        sessionStorage.getItem("vkArabicShellCleaned")!==SHELL_VERSION){
       sessionStorage.setItem("vkArabicShellCleaned",SHELL_VERSION);
       if("caches" in window)caches.keys().then(function(keys){
-        return Promise.all(keys.filter(function(k){return k.indexOf("v12")<0})
+        return Promise.all(keys.filter(function(k){return k.indexOf("v13")<0})
           .map(function(k){return caches.delete(k)}));
       }).then(function(){
         try{localStorage.setItem("vkArabicShellVersion",SHELL_VERSION)}catch(e){}
