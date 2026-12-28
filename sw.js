@@ -1,7 +1,7 @@
 /* Light app-shell cache only.
    Cross-origin requests (VK video, subtitle sources, translation services)
    are never cached by this worker. */
-const CACHE = "vk-arabic-shell-v5";
+const CACHE = "vk-arabic-shell-v6";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -44,13 +44,10 @@ self.addEventListener("fetch", (event) => {
   if (!shellPath) return;
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request).then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(request, copy));
-        return response;
-      });
-      return cached || network;
-    })
+    fetch(request).then((response) => {
+      const copy = response.clone();
+      caches.open(CACHE).then((cache) => cache.put(request, copy));
+      return response;
+    }).catch(() => caches.match(request))
   );
 });

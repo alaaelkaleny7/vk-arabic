@@ -81,7 +81,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-5</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-6</span></p>
       <button type="button" class="btn" id="installBtn">ثبّت على الشاشة الرئيسية</button>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
     </div>
@@ -1286,6 +1286,40 @@ function onlineVoiceUrl(chunk,idx,total,host){
     idx:String(idx),textlen:String(chunk.length),client:"tw-ob"});
   return "https://"+host+"/translate_tts?"+q.toString();
 }
+var voiceBlobCache={};
+function fetchVoiceBlob(chunk,idx,total){
+  var key=idx+"/"+total+":"+chunk;
+  if(voiceBlobCache[key])return voiceBlobCache[key];
+  var target=onlineVoiceUrl(chunk,idx,total,"translate.google.com");
+  /* Google TTS returns 404 when the request carries a github.io Referer,
+     so never play it directly: fetch the MP3 through relays that strip the
+     Referer and add CORS, then play a local Blob URL. Both relays were
+     verified with this site's Referer (200, audio/mpeg, valid MP3). */
+  var relays=[GET_PROXIES[0],GET_PROXIES[1]];
+  var promise=new Promise(function(resolve,reject){
+    var settled=0,done=false,errors=[];
+    relays.forEach(function(relay,i){
+      setTimeout(function(){
+        if(done)return;
+        fetchT(relay.wrap(target),{},15000).then(function(r){
+          if(!r.ok)throw new Error("HTTP "+r.status);
+          return r.arrayBuffer();
+        }).then(function(buf){
+          var head=new Uint8Array(buf.slice(0,3));
+          var isMp3=buf.byteLength>1000&&((head[0]===0x49&&head[1]===0x44&&head[2]===0x33)||(head[0]===0xFF&&(head[1]&0xE0)===0xE0));
+          if(!isMp3)throw new Error("مش ملف MP3 صالح");
+          if(done)return;done=true;
+          resolve(URL.createObjectURL(new Blob([buf],{type:"audio/mpeg"})));
+        }).catch(function(e){
+          errors.push(relay.name+": "+String(e&&e.message||e));
+          if(!done&&++settled>=relays.length){done=true;delete voiceBlobCache[key];reject(new Error(errors.join("؛ ")))}
+        });
+      },i*350);
+    });
+  });
+  voiceBlobCache[key]=promise;
+  return promise;
+}
 function voiceStillCurrent(seq,cueIdx){
   if(!S.voice.on||seq!==S.voice.seq)return false;
   if(cueIdx===null||cueIdx===undefined||cueIdx<0)return true;
@@ -1299,8 +1333,11 @@ function finishVoice(seq){
 }
 function failVoice(seq,detail){
   if(seq!==S.voice.seq||!S.voice.on)return;
+  S.voice.on=false;
   finishVoice(seq);
-  setVoiceStatus("الترجمة الصوتية ما اشتغلتش: "+detail+" اضغط الزر مرة تانية بعد تشغيل الفيديو، وتأكد إن صوت الجهاز مش مكتوم.");
+  updateVoiceBtn();
+  var btn=$("voiceBtn");if(btn)btn.textContent="🔊 إعادة محاولة الترجمة الصوتية";
+  setVoiceStatus("الترجمة الصوتية ما اشتغلتش: "+detail+" الزر رجع لوضع التشغيل — اضغط «إعادة محاولة» بعد تشغيل الفيديو، وتأكد إن صوت الجهاز مش مكتوم.");
 }
 function prefetchNextVoice(cueIdx){
   if(cueIdx===null||cueIdx===undefined||cueIdx<0||arabicVoice())return;
@@ -1311,27 +1348,22 @@ function prefetchNextVoice(cueIdx){
   if(!chunks.length)return;
   var audio=new Audio();
   audio.preload="auto";
-  audio.src=onlineVoiceUrl(chunks[0],0,chunks.length,"translate.google.com");
   S.voice.prefetch={idx:next,text:text,audio:audio};
+  fetchVoiceBlob(chunks[0],0,chunks.length).then(function(url){
+    if(S.voice.prefetch&&S.voice.prefetch.audio===audio)audio.src=url;
+  }).catch(function(){});
 }
-function speakOnlineVoice(clean,rate,seq,cueIdx,hostIdx){
-  var hosts=["translate.google.com","translate.googleapis.com"];
+function speakOnlineVoice(clean,rate,seq,cueIdx){
   var chunks=splitVoiceText(clean);
   if(!chunks.length){finishVoice(seq);return}
   S.voice.source="online";
-  setVoiceStatus("الترجمة الصوتية شغالة بصوت عربي عبر الإنترنت. اضغط الزر تاني للإيقاف فورًا.");
+  setVoiceStatus("بجهّز الصوت العربي عبر الإنترنت…");
   duckOriginalAudio(true);
   function playChunk(i){
     if(!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
     if(i>=chunks.length){finishVoice(seq);return}
-    var audio=null;
-    if(i===0&&S.voice.prefetch&&S.voice.prefetch.idx===cueIdx){
-      audio=S.voice.prefetch.audio;S.voice.prefetch=null;
-    }else{
-      audio=new Audio();
-      audio.preload="auto";
-      audio.src=onlineVoiceUrl(chunks[i],i,chunks.length,hosts[hostIdx||0]);
-    }
+    var audio=new Audio();
+    audio.preload="auto";
     S.voice.audio=audio;S.voice.speaking=true;
     audio.playbackRate=Math.max(0.8,Math.min(2.4,rate));
     if("preservesPitch" in audio)audio.preservesPitch=true;
@@ -1343,25 +1375,26 @@ function speakOnlineVoice(clean,rate,seq,cueIdx,hostIdx){
     };
     audio.onerror=function(){
       if(advanced||seq!==S.voice.seq)return;advanced=true;
-      if(!(hostIdx||0)){
-        disposeVoiceAudio(audio);
-        speakOnlineVoice(clean,rate,seq,cueIdx,1);
-      }else failVoice(seq,"خدمة الصوت العربي عبر الإنترنت ما ردّتش بملف صوت صالح.");
+      failVoice(seq,"ملف الصوت اللي وصل ما اشتغلش في المتصفح.");
     };
     audio.onplaying=function(){
-      if(!voiceStillCurrent(seq,cueIdx)){disposeVoiceAudio(audio);finishVoice(seq)}
+      if(!voiceStillCurrent(seq,cueIdx)){disposeVoiceAudio(audio);finishVoice(seq);return}
+      setVoiceStatus("الترجمة الصوتية شغالة بصوت عربي عبر الإنترنت. اضغط الزر تاني للإيقاف فورًا.");
     };
-    var playPromise;
-    try{playPromise=audio.play()}catch(e){playPromise=null}
-    if(playPromise&&playPromise.catch)playPromise.catch(function(err){
-      if(advanced||seq!==S.voice.seq)return;
-      /* A stale cue must never start late; the next render speaks the new cue. */
-      if(!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
-      advanced=true;
-      if(!(hostIdx||0)){
-        disposeVoiceAudio(audio);
-        speakOnlineVoice(clean,rate,seq,cueIdx,1);
-      }else failVoice(seq,"المتصفح منع تشغيل ملف الصوت ("+String(err&&err.name||"خطأ تشغيل")+").");
+    fetchVoiceBlob(chunks[i],i,chunks.length).then(function(url){
+      if(advanced||seq!==S.voice.seq||!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
+      audio.src=url;
+      var playPromise;
+      try{playPromise=audio.play()}catch(e){playPromise=null}
+      if(playPromise&&playPromise.catch)playPromise.catch(function(err){
+        if(advanced||seq!==S.voice.seq)return;
+        if(!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
+        advanced=true;
+        failVoice(seq,"المتصفح منع تشغيل ملف الصوت ("+String(err&&err.name||"خطأ تشغيل")+").");
+      });
+    }).catch(function(err){
+      if(advanced||seq!==S.voice.seq)return;advanced=true;
+      failVoice(seq,"خدمة الصوت العربي عبر الإنترنت ما ردّتش بملف صوت صالح ("+String(err&&err.message||err).slice(0,120)+").");
     });
     if(i===0)prefetchNextVoice(cueIdx);
   }
@@ -1370,7 +1403,7 @@ function speakOnlineVoice(clean,rate,seq,cueIdx,hostIdx){
 function speakArabicText(clean,rate,seq,cueIdx){
   var voice=arabicVoice();
   if(!voice||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){
-    speakOnlineVoice(clean,rate,seq,cueIdx,0);
+    speakOnlineVoice(clean,rate,seq,cueIdx);
     return;
   }
   S.voice.source="device";
@@ -1385,12 +1418,12 @@ function speakArabicText(clean,rate,seq,cueIdx){
   utter.onend=function(){if(!settled){settled=true;finishVoice(seq)}};
   utter.onerror=function(){
     if(settled||seq!==S.voice.seq)return;settled=true;
-    if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx,0);
+    if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx);
     else finishVoice(seq);
   };
   try{window.speechSynthesis.speak(utter)}
   catch(e){
-    if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx,0);
+    if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx);
     else finishVoice(seq);
   }
 }
@@ -1427,6 +1460,7 @@ function toggleVoice(){
   if(S.voice.on){stopVoice(true);return}
   S.voice.on=true;S.voice.lastIdx=-1;S.voice.lastText="";
   updateVoiceBtn();
+  setVoiceStatus("بشغّل الترجمة الصوتية دلوقتي…");
   /* Start inside this click so Android Chrome unlocks audio immediately. */
   var got=currentVoiceCue();
   if(got.ctx.playing&&got.idx>=0&&got.text){
@@ -2175,6 +2209,7 @@ $("subsToggle").onclick=function(){
   if(!settings.showSubs)stopVoice(true);
   updateSubInfo();
   renderOverlay();
+  setNotice(settings.showSubs?"شغّلت الترجمة المكتوبة.":"أوقفت الترجمة المكتوبة والصوت. اضغط «تشغيل الترجمة» لرجوعها.");
 };
 $("fullscreenBtn").onclick=function(){
   var shell=$("playerShell");
