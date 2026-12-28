@@ -88,7 +88,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-13</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-14</span></p>
       <button type="button" class="btn" id="installBtn">ثبّت على الشاشة الرئيسية</button>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
       <button type="button" class="btn" id="repairBtn" style="font-weight:700;border-color:var(--accent)">🛠️ إصلاح/تحديث الموقع</button>
@@ -536,7 +536,7 @@ var S={
   sourceLang:"ru",diag:[],anonToken:"",ownerId:"",image:"",relatedKind:"",
   autoMini:true,miniByUser:false,wakeLock:null,searchResults:[],
   externalSource:"",subCandidates:[],subCandidateIdx:-1,subMatchNote:"",
-  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,bufferSource:null,prefetch:null,source:"",testUntil:0,testSeq:0,testStatusUntil:0,autoRate:0,currentRate:0,duckTimer:null,duckPlayer:null,vkVolumeAck:false,vkMuteAck:false,prevVkMuted:null,playerSrc:"",testAudio:null,duckStartedAt:0,duckWarned:false,audioCtx:null,gainNode:null,statusBase:"",speaker:"male",lastSpeakerIdx:-10,speakerByName:{}}
+  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,bufferSource:null,prefetch:null,source:"",testUntil:0,testSeq:0,testStatusUntil:0,autoRate:0,currentRate:0,lastAudioSeconds:0,lastAvailableSeconds:0,lastRateActual:false,lastRateRemaining:false,duckTimer:null,duckPlayer:null,vkVolumeAck:false,vkMuteAck:false,prevVkMuted:null,playerSrc:"",testAudio:null,duckStartedAt:0,duckWarned:false,audioCtx:null,gainNode:null,statusBase:"",speaker:"male",lastSpeakerIdx:-10,speakerByName:{}}
 };
 function sourceName(lang){
   return lang==="ru"?"الروسية":lang==="en"?"الإنجليزية":lang==="ar"?"العربية":("بلغة "+(lang||"غير معروفة"));
@@ -1304,12 +1304,23 @@ function voiceBalanceText(){
     ?" صوت الفيديو مكتوم أثناء الترجمة وقوة العربية "+settings.voiceGain+"٪."
     :" صوت الفيديو مضبوط على "+settings.originalVolume+"٪ وقوة العربية "+settings.voiceGain+"٪.";
   if(settings.voiceOffset)txt+=" مزامنة الصوت "+(settings.voiceOffset>0?"متقدمة +":"متأخرة ")+settings.voiceOffset.toFixed(1)+"ث.";
-  if(S.ref)txt+=" سرعة الفيديو المكتشفة "+formatPlaybackRate(effectivePlaybackRate())+"x";
+  var videoRate=voiceVideoRate();
+  var hasVideo=!!S.ref||!!($("localVideo")&&!$("localBox").hidden&&$("localVideo").src);
+  if(hasVideo)txt+=" سرعة الفيديو "+formatPlaybackRate(videoRate)+"x";
   if(S.voice.currentRate){
     var autoRate=S.voice.autoRate||S.voice.currentRate/(settings.voiceRate/100);
-    txt+="، سرعة النطق: تلقائية "+formatPlaybackRate(autoRate)+"x × تحكمك "+settings.voiceRate+"٪ = نهائية "+formatPlaybackRate(S.voice.currentRate)+"x";
-  }else txt+="، تحكمك في سرعة النطق "+settings.voiceRate+"٪";
-  if(S.ref)txt+=".";
+    txt+="، سرعة النطق النهائية "+formatPlaybackRate(S.voice.currentRate)+"x (تلقائية "+formatPlaybackRate(autoRate)+"x × تحكمك "+settings.voiceRate+"٪";
+    if(S.voice.lastAudioSeconds>0&&S.voice.lastAvailableSeconds>0){
+      txt+="؛ الحساب بالمدة: "+(S.voice.lastRateRemaining?"مدة الصوت المتبقية":"مدة صوت الجملة")+" "+S.voice.lastAudioSeconds.toFixed(1)+"ث ÷ الوقت المتاح "+S.voice.lastAvailableSeconds.toFixed(1)+"ث";
+    }
+    if(settings.voiceRate<100)txt+="، وتحكمك خفّض السرعة عن حساب المدة";
+    else if(settings.voiceRate>100)txt+="، وتحكمك رفع السرعة عن حساب المدة";
+    txt+=")";
+  }else{
+    txt+="، تحكمك في سرعة النطق "+settings.voiceRate+"٪";
+    txt+=" (سرعة كل جملة تتحسب بمدة صوتها والوقت المتاح لها)";
+  }
+  if(hasVideo)txt+=".";
   if(S.voice.on&&S.ref&&!ack&&S.voice.duckStartedAt&&Date.now()-S.voice.duckStartedAt>2500){
     txt+=" مشغّل VK لسه ما أكدش "+(settings.muteOriginal?"الكتم":"خفض الصوت")+"؛ لو الأصلي لسه عالي اكتمه من زر الصوت في مشغّل VK نفسه.";
   }
@@ -1535,6 +1546,11 @@ function effectivePlaybackRate(){
   if(S.jsApiOk&&isFinite(S.playbackRate)&&S.playbackRate>0)return S.playbackRate;
   return S.manual&&S.manual.rate?S.manual.rate:1;
 }
+function voiceVideoRate(){
+  var rate=voiceContext().rate;
+  if(!isFinite(rate)||rate<=0)rate=1;
+  return Math.max(0.25,Math.min(3,rate));
+}
 function snapPlaybackRate(rate){
   var common=[0.5,0.75,1,1.25,1.5,1.75,2];
   for(var i=0;i<common.length;i++)if(Math.abs(rate-common[i])<=0.12)return common[i];
@@ -1725,6 +1741,16 @@ function speakOnlineVoice(clean,rate,seq,cueIdx,gender){
     S.voice.currentRate=rate;audio.playbackRate=Math.max(0.7,Math.min(3.6,rate*pitch));
     if("preservesPitch" in audio)audio.preservesPitch=false;
     ensureVoiceAudioGraph(audio);applyVoiceGain();
+    audio.onloadedmetadata=function(){
+      if(advancedRef.done||seq!==S.voice.seq||cueIdx<0||!isFinite(audio.duration))return;
+      var avail=cueAvailableSeconds(cueIdx,voiceContext());
+      var remainChars=chunks.slice(i).join(" ").length;
+      var audioSeconds=audio.duration*remainChars/Math.max(1,chunks[i].length);
+      rate=recordActualVoiceRate(audioSeconds,avail,i>0);
+      S.voice.currentRate=rate;
+      audio.playbackRate=Math.max(0.7,Math.min(3.6,rate*pitch));
+      if(!audio.paused)statusPlaying();
+    };
     audio.onended=function(){
       if(advancedRef.done)return;advancedRef.done=true;
       if(voiceStillCurrent(seq,cueIdx))playChunk(i+1);else finishVoice(seq);
@@ -1764,10 +1790,9 @@ function speakOnlineVoice(clean,rate,seq,cueIdx,gender){
           var dynRate=rate;
           if(cueIdx>=0&&buffer&&isFinite(buffer.duration)){
             var avail=cueAvailableSeconds(cueIdx,voiceContext());
-            var remainChunks=chunks.length-i;
-            var autoDyn=Math.max(S.voice.autoRate||0,autoVoiceRate(buffer.duration*remainChunks,avail));
-            S.voice.autoRate=autoDyn;
-            dynRate=finalVoiceRate(autoDyn);
+            var remainChars=chunks.slice(i).join(" ").length;
+            var audioSeconds=buffer.duration*remainChars/Math.max(1,chunks[i].length);
+            dynRate=recordActualVoiceRate(audioSeconds,avail,i>0);
           }
           S.voice.currentRate=dynRate;
           source.playbackRate.value=Math.max(0.7,Math.min(MAX_VOICE_RATE/pitch*1.4,dynRate/pitch));
@@ -1858,11 +1883,28 @@ function autoVoiceRate(audioSeconds,availableSeconds){
   return Math.max(0.85,Math.min(MAX_VOICE_RATE*2,audioSeconds/Math.max(0.4,availableSeconds)));
 }
 function finalVoiceRate(autoRate){
+  /* Duration-based only: autoRate is audio duration divided by the wall
+     time available for the cue at the video's current speed. It is not
+     forced up to the video speed; 1.67x is correct at video 2x when it
+     finishes the cue inside its slot. The user slider then scales it. */
   return Math.max(0.5,Math.min(MAX_VOICE_RATE,autoRate*settings.voiceRate/100));
 }
 function requiredVoiceRate(audioSeconds,availableSeconds){
   var auto=autoVoiceRate(audioSeconds,availableSeconds);
   S.voice.autoRate=auto;
+  S.voice.lastAudioSeconds=isFinite(audioSeconds)?audioSeconds:0;
+  S.voice.lastAvailableSeconds=isFinite(availableSeconds)?availableSeconds:0;
+  S.voice.lastRateActual=false;
+  S.voice.lastRateRemaining=false;
+  return finalVoiceRate(auto);
+}
+function recordActualVoiceRate(audioSeconds,availableSeconds,remaining){
+  var auto=autoVoiceRate(audioSeconds,availableSeconds);
+  S.voice.autoRate=auto;
+  S.voice.lastAudioSeconds=isFinite(audioSeconds)?audioSeconds:0;
+  S.voice.lastAvailableSeconds=isFinite(availableSeconds)?availableSeconds:0;
+  S.voice.lastRateActual=true;
+  S.voice.lastRateRemaining=!!remaining;
   return finalVoiceRate(auto);
 }
 function maybeSpeakArabic(force){
@@ -2987,7 +3029,7 @@ try{
    A phone can keep an old shell or bad saved voice settings while a clean
    browser works. Repair clears only this site's caches + voice settings,
    keeps the current video to resume, and reloads once with a cache-buster. */
-var SHELL_VERSION="2026.12.28-13";
+var SHELL_VERSION="2026.12.28-14";
 function clearSiteCaches(){
   var jobs=[];
   if("caches" in window)jobs.push(caches.keys().then(function(keys){
