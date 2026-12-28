@@ -88,7 +88,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-10</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-11</span></p>
       <button type="button" class="btn" id="installBtn">ثبّت على الشاشة الرئيسية</button>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
       <button type="button" class="btn" id="repairBtn" style="font-weight:700;border-color:var(--accent)">🛠️ إصلاح/تحديث الموقع</button>
@@ -526,7 +526,7 @@ var S={
   progress:{done:0,total:0},firstMs:null,engine:"",currentTime:0,playing:false,
   jsApiOk:false,embedHost:"vkvideo.ru",playerNonce:0,playerLoaded:false,related:[],
   fetchMs:null,apiEvents:{count:0,last:""},failedCount:0,session:0,startStamp:0,
-  manual:{on:false,playing:false,base:0,stamp:0,rate:1},mini:false,showAllCues:false,
+  manual:{on:false,playing:false,base:0,stamp:0,rate:1},playbackRate:1,rateSample:null,rateChangedAt:0,mini:false,showAllCues:false,
   exportKind:"ar",history:[],cache:{},triedHosts:{},localRate:1,
   sourceLang:"ru",diag:[],anonToken:"",ownerId:"",image:"",relatedKind:"",
   autoMini:true,miniByUser:false,wakeLock:null,searchResults:[],
@@ -1290,6 +1290,7 @@ function voiceBalanceText(){
     ?" صوت الفيديو مكتوم أثناء الترجمة وقوة العربية "+settings.voiceGain+"٪."
     :" صوت الفيديو مضبوط على "+settings.originalVolume+"٪ وقوة العربية "+settings.voiceGain+"٪.";
   if(settings.voiceOffset)txt+=" مزامنة الصوت "+(settings.voiceOffset>0?"متقدمة +":"متأخرة ")+settings.voiceOffset.toFixed(1)+"ث.";
+  if(S.ref)txt+=" سرعة الفيديو المكتشفة "+formatPlaybackRate(effectivePlaybackRate())+"x.";
   if(S.voice.on&&S.ref&&!ack&&S.voice.duckStartedAt&&Date.now()-S.voice.duckStartedAt>2500){
     txt+=" مشغّل VK لسه ما أكدش "+(settings.muteOriginal?"الكتم":"خفض الصوت")+"؛ لو الأصلي لسه عالي اكتمه من زر الصوت في مشغّل VK نفسه.";
   }
@@ -1507,12 +1508,57 @@ function speakerPitch(gender){
   return gender==="female"?1.35:0.75;
 }
 function voiceTime(ctx){return ctx.time+settings.offset+settings.voiceOffset}
+function formatPlaybackRate(rate){
+  rate=Math.round((Number(rate)||1)*100)/100;
+  return String(rate).replace(/\.0+$/,"").replace(/(\.\d)0$/,"$1");
+}
+function effectivePlaybackRate(){
+  if(S.jsApiOk&&isFinite(S.playbackRate)&&S.playbackRate>0)return S.playbackRate;
+  return S.manual&&S.manual.rate?S.manual.rate:1;
+}
+function snapPlaybackRate(rate){
+  var common=[0.5,0.75,1,1.25,1.5,1.75,2];
+  for(var i=0;i<common.length;i++)if(Math.abs(rate-common[i])<=0.07)return common[i];
+  return Math.round(rate*20)/20;
+}
+function resetPlaybackRateDetection(keepRate){
+  S.rateSample=null;
+  if(!keepRate)S.playbackRate=1;
+}
+/* VK does not expose its playback speed, so infer it from how fast the
+   player's own clock advances against wall-clock time. Samples are taken
+   over a >=0.9s window so integer-second player clocks do not spike, and
+   seeks/pauses/buffering jumps reset the anchor instead of skewing it. */
+function noteVkTimeSample(videoTime,nowMs){
+  if(!isFinite(videoTime)||!S.playing){S.rateSample=null;return false}
+  nowMs=isFinite(nowMs)?nowMs:Date.now();
+  var sample=S.rateSample;
+  if(!sample){S.rateSample={video:videoTime,wall:nowMs};return false}
+  var dtWall=(nowMs-sample.wall)/1000,dtVideo=videoTime-sample.video;
+  if(dtWall<0.9){
+    if(dtVideo<-0.25||dtVideo>dtWall*3.5+1.5)S.rateSample={video:videoTime,wall:nowMs};
+    return false;
+  }
+  S.rateSample={video:videoTime,wall:nowMs};
+  if(dtWall>4||dtVideo<=0)return false;
+  var measured=dtVideo/dtWall;
+  if(!isFinite(measured)||measured<0.25||measured>3.5)return false;
+  var previous=S.playbackRate||1;
+  var alpha=Math.abs(measured-previous)>0.35?0.75:0.4;
+  var smoothed=snapPlaybackRate(previous+(measured-previous)*alpha);
+  smoothed=Math.max(0.25,Math.min(3,smoothed));
+  if(Math.abs(smoothed-previous)<0.03)return false;
+  S.playbackRate=smoothed;
+  var changed=Math.abs(smoothed-previous)>=0.18;
+  if(changed)S.rateChangedAt=nowMs;
+  return changed;
+}
 function voiceContext(){
   var lv=$("localVideo");
   if(lv&&!$("localBox").hidden&&lv.src&&(!S.ref||!lv.paused)){
     return {time:lv.currentTime,playing:!lv.paused&&!lv.ended,rate:lv.playbackRate||1};
   }
-  return {time:S.currentTime,playing:!!S.playing,rate:S.manual&&S.manual.rate?S.manual.rate:1};
+  return {time:S.currentTime,playing:!!S.playing,rate:effectivePlaybackRate()};
 }
 function cleanVoiceText(text){
   return String(text||"")
@@ -1724,7 +1770,7 @@ function speakArabicText(clean,rate,seq,cueIdx,gender){
   startOriginalDucking();
   var utter=new SpeechSynthesisUtterance(clean);
   utter.voice=voice;utter.lang=voice.lang||"ar";
-  utter.rate=Math.max(0.8,Math.min(2.4,rate));
+  utter.rate=Math.max(0.8,Math.min(2.6,rate));
   utter.pitch=speakerPitch(gender);utter.volume=1;
   S.voice.speaking=true;
   var settled=false;
@@ -1755,7 +1801,7 @@ function maybeSpeakArabic(force){
     /* Silence with a reason: no cue here, prefetch the upcoming ones. */
     var vt=voiceTime(ctx),next=-1;
     for(var i=0;i<S.cues.length;i++){if(S.cues[i].start>vt){next=i;break}}
-    if(next>=0&&(S.cues[next].start-vt)<=8){prefetchVoiceCue(next);prefetchVoiceCue(next+1)}
+    if(next>=0&&(S.cues[next].start-vt)<=Math.max(8,8*ctx.rate)){prefetchVoiceCue(next);prefetchVoiceCue(next+1);prefetchVoiceCue(next+2)}
     if(!S.voice.speaking&&!/منتظر الجملة/.test(S.voice.statusBase||"")){
       setVoiceStatus("لا توجد جملة الآن، الصوت منتظر الجملة التالية"+(next>=0?" عند "+fmtTime(S.cues[next].start):"")+"."+voiceBalanceText());
     }
@@ -1777,7 +1823,7 @@ function maybeSpeakArabic(force){
   cancelVoice(false);
   var seq=S.voice.seq;
   var secondsAtNormal=Math.max(0.8,clean.length/13);
-  var rate=Math.max(0.85,Math.min(2.2,secondsAtNormal/Math.max(0.8,remaining)));
+  var rate=Math.max(0.85,Math.min(2.6,secondsAtNormal/Math.max(0.8,remaining)));
   S.voice.lastIdx=idx;S.voice.lastText=text;
   speakArabicText(clean,rate,seq,idx,gender);
 }
@@ -1939,7 +1985,7 @@ function renderStatus(){
   }else warn.hidden=true;
   $("refetchBtn").hidden=!(S.ref&&(S.stage==="error"||$("errorBox").textContent));
   updateSubInfo();
-  var sig=[!!S.ref,S.cues.length>0,S.jsApiOk,S.manual.playing,S.manual.rate].join("|");
+  var sig=[!!S.ref,S.cues.length>0,S.jsApiOk,S.manual.playing,S.manual.rate,formatPlaybackRate(effectivePlaybackRate())].join("|");
   if(sig!==renderStatus._syncSig){renderStatus._syncSig=sig;renderSyncBox()}
 }
 var pipWinRef=null;
@@ -1998,7 +2044,7 @@ function renderSyncBox(){
   if(!S.ref||!S.cues.length){box.hidden=true;return}
   box.hidden=false;
   if(S.jsApiOk){
-    box.innerHTML='<p style="margin:0;font-weight:500;color:var(--ok)">✅ المزامنة من وقت مشغّل VK مباشرة — شغالة مع الإيقاف والسرعة 2x.</p>'+
+    box.innerHTML='<p style="margin:0;font-weight:500;color:var(--ok)">✅ المزامنة من وقت مشغّل VK مباشرة — سرعة الفيديو المكتشفة '+formatPlaybackRate(effectivePlaybackRate())+'x، والصوت العربي بيظبط سرعته عليها.</p>'+
       '<p class="xs dim">الترجمة الأصلية اللي جوه مشغّل VK: اقفلها من زر CC في المشغّل نفسه عشان ما تزاحمش العربية.</p>';
     return;
   }
@@ -2095,9 +2141,17 @@ function saveHistory(ref,title,pos){
 
 /* ---------- player control + sync clock ---------- */
 function syncPlayBtn(){$("togglePlayBtn").textContent=S.playing?"⏸ إيقاف":"▶ تشغيل"}
-function setTime(t){
+function setTime(t,fromVk){
+  var rateChanged=fromVk?noteVkTimeSample(t):false;
   S.currentTime=Math.max(0,t);
-  renderOverlay();
+  if(rateChanged&&S.voice.on){
+    /* Speed changed mid-cue: restart the current cue at the new rate,
+       or jump to whatever cue is current now — never lag behind. */
+    cancelVoice(true);
+    renderOverlay();
+    maybeSpeakArabic(true);
+    refreshVoiceStatusBalance();
+  }else renderOverlay();
   if(S.stage==="fetching"||S.stage==="translating")renderStatus();
   else{var m=$("metaLine");if(S.ref)renderStatus()}
 }
@@ -2105,7 +2159,7 @@ function startClock(){
   if(clockTimer)clearInterval(clockTimer);
   clockTimer=setInterval(function(){
     if(S.jsApiOk){
-      if(player&&player.getCurrentTime){try{var t=player.getCurrentTime();if(typeof t==="number"&&isFinite(t))setTime(t)}catch(e){}}
+      if(player&&player.getCurrentTime){try{var t=player.getCurrentTime();if(typeof t==="number"&&isFinite(t))setTime(t,true)}catch(e){}}
       return;
     }
     if(S.manual.on&&S.manual.playing){
@@ -2114,7 +2168,7 @@ function startClock(){
   },250);
 }
 function seekTo(t){
-  cancelVoice(true);duckOriginalAudio(false);
+  resetPlaybackRateDetection(true);cancelVoice(true);duckOriginalAudio(false);
   t=Math.max(0,t);
   if(player&&player.seek){try{player.seek(t)}catch(e){}}
   S.manual.base=t;S.manual.stamp=Date.now();
@@ -2153,7 +2207,7 @@ function initVkApi(){
       var boundPlayer=player;
       player.on("timeupdate",function(){
         if(player!==boundPlayer)return;
-        try{var t=boundPlayer.getCurrentTime();if(typeof t==="number"&&isFinite(t)){S.jsApiOk=true;setTime(t);renderSyncBox()}}catch(e){}
+        try{var t=boundPlayer.getCurrentTime();if(typeof t==="number"&&isFinite(t)){S.jsApiOk=true;setTime(t,true);renderSyncBox()}}catch(e){}
         if(S.voice.on&&!S.voice.vkVolumeAck)applyOriginalVolume();
       });
       player.on("inited",function(){S.jsApiOk=true;if(S.voice.on)applyOriginalVolume()});
@@ -2167,8 +2221,8 @@ function initVkApi(){
         }
         if(S.voice.vkMuteAck||S.voice.vkVolumeAck)refreshVoiceStatusBalance();
       });
-      player.on("paused",function(){S.playing=false;cancelVoice(true);duckOriginalAudio(false);syncPlayBtn()});
-      player.on("seeked",function(){if(player!==boundPlayer)return;cancelVoice(true);try{var t=boundPlayer.getCurrentTime();if(typeof t==="number")setTime(t)}catch(e){}maybeSpeakArabic()});
+      player.on("paused",function(){S.playing=false;resetPlaybackRateDetection(true);cancelVoice(true);duckOriginalAudio(false);syncPlayBtn()});
+      player.on("seeked",function(){if(player!==boundPlayer)return;resetPlaybackRateDetection(true);cancelVoice(true);try{var t=boundPlayer.getCurrentTime();if(typeof t==="number")setTime(t)}catch(e){}maybeSpeakArabic()});
       player.on("ended",function(){S.playing=false;stopVoice(true);syncPlayBtn()});
     }catch(e){player=null;S.voice.playerSrc=""}
   }
@@ -2192,13 +2246,13 @@ window.addEventListener("message",function(e){
   var name=data.method||data.event||data.type||"";
   S.apiEvents.count++;if(name)S.apiEvents.last=String(name);
   var t=(typeof data.time==="number")?data.time:(typeof data.currentTime==="number"?data.currentTime:null);
-  if(t!==null&&isFinite(t)){S.jsApiOk=true;setTime(t);renderSyncBox()}
+  if(t!==null&&isFinite(t)){S.jsApiOk=true;setTime(t,true);renderSyncBox()}
   if(S.voice.on){
     if(data.muted===true||(typeof data.volume==="number"&&data.volume<0.02))S.voice.vkMuteAck=true;
     if(typeof data.volume==="number"&&Math.abs(data.volume-settings.originalVolume/100)<0.02)S.voice.vkVolumeAck=true;
   }
   if(/started|play/i.test(String(name))){S.playing=true;syncPlayBtn()}
-  if(/paused|ended/i.test(String(name))){S.playing=false;cancelVoice(true);duckOriginalAudio(false);syncPlayBtn()}
+  if(/paused|ended/i.test(String(name))){S.playing=false;resetPlaybackRateDetection(true);cancelVoice(true);duckOriginalAudio(false);syncPlayBtn()}
 });
 
 /* ---------- load a video ---------- */
@@ -2207,7 +2261,7 @@ function loadVideo(ref,knownTitle){
   var session=++S.session;
   S.triedHosts={};S.playerLoaded=false;resetVkPlayer();
   S.ref=ref;S.title=decodeEntities(knownTitle||"");S.cues=[];S.arabic=[];S.related=[];S.duration=0;S.isAuto=false;
-  S.jsApiOk=false;S.apiEvents={count:0,last:""};S.fetchMs=null;S.firstMs=null;S.engine="";S.failedCount=0;
+  S.jsApiOk=false;resetPlaybackRateDetection(false);S.apiEvents={count:0,last:""};S.fetchMs=null;S.firstMs=null;S.engine="";S.failedCount=0;
   S.diag=[];$("diagBox").hidden=true;$("diagList").innerHTML="";
   S.sourceLang="ru";S.ownerId="";S.image="";S.relatedKind="";S.miniByUser=false;S.externalSource="";S.subCandidates=[];S.subCandidateIdx=-1;S.subMatchNote="";
   /* Every new video starts with Arabic visible at the bottom of the
@@ -2303,7 +2357,7 @@ function loadVideo(ref,knownTitle){
   });
 }
 function switchHost(host){
-  S.embedHost=host;S.jsApiOk=false;S.playerLoaded=false;resetVkPlayer();
+  S.embedHost=host;S.jsApiOk=false;resetPlaybackRateDetection(false);S.playerLoaded=false;resetVkPlayer();
   S.triedHosts[host]=1;
   if(S.ref)$("vkFrame").src=embedUrl(S.ref,host);
   $("hostBtn").textContent="بدّل خادم المشغّل (دلوقتي: "+(host==="vkvideo.ru"?"VK Video":"VK.com")+")";
@@ -2579,7 +2633,7 @@ $("hostBtn").onclick=function(){
 };
 $("reloadBtn").onclick=function(){
   if(!S.ref)return;
-  S.playerLoaded=false;resetVkPlayer();S.playerNonce++;
+  S.playerLoaded=false;resetPlaybackRateDetection(false);resetVkPlayer();S.playerNonce++;
   $("vkFrame").src=embedUrl(S.ref,S.embedHost);
   setNotice("بعيد تحميل المشغّل… لو لسه بيقول «الصفحة غير موجودة»، اضغط «بدّل خادم المشغّل».");
   setTimeout(initVkApi,600);
@@ -2813,7 +2867,7 @@ try{
    A phone can keep an old shell or bad saved voice settings while a clean
    browser works. Repair clears only this site's caches + voice settings,
    keeps the current video to resume, and reloads once with a cache-buster. */
-var SHELL_VERSION="2026.12.28-10";
+var SHELL_VERSION="2026.12.28-11";
 function clearSiteCaches(){
   var jobs=[];
   if("caches" in window)jobs.push(caches.keys().then(function(keys){
@@ -2855,7 +2909,7 @@ function repairSite(){
        sessionStorage.getItem("vkArabicShellCleaned")!==SHELL_VERSION){
       sessionStorage.setItem("vkArabicShellCleaned",SHELL_VERSION);
       if("caches" in window)caches.keys().then(function(keys){
-        return Promise.all(keys.filter(function(k){return k.indexOf("v10")<0})
+        return Promise.all(keys.filter(function(k){return k.indexOf("v11")<0})
           .map(function(k){return caches.delete(k)}));
       }).then(function(){
         try{localStorage.setItem("vkArabicShellVersion",SHELL_VERSION)}catch(e){}
