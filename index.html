@@ -88,9 +88,10 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-8</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-9</span></p>
       <button type="button" class="btn" id="installBtn">ثبّت على الشاشة الرئيسية</button>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
+      <button type="button" class="btn" id="repairBtn" style="font-weight:700;border-color:var(--accent)">🛠️ إصلاح/تحديث الموقع</button>
     </div>
     <label for="vkUrl" class="sr-only">رابط فيديو VK</label>
     <textarea id="vkUrl" rows="2" dir="ltr" placeholder="https://vkvideo.ru/video-123456_789012" style="margin-top:.5rem"></textarea>
@@ -137,7 +138,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
       <button type="button" class="btn" id="hostBtn">بدّل خادم المشغّل</button>
       <button type="button" class="btn" id="reloadBtn">إعادة تحميل المشغّل</button>
     </div>
-    <div class="strip" id="strip" hidden aria-label="الترجمة العربية الآن"></div>
+    <div class="strip" id="strip" hidden aria-label="الترجمة العربية الآن"><span class="sub">الترجمة العربية الآن</span></div>
     <div class="card small" id="syncBox" style="margin-top:.75rem" hidden></div>
     <div style="margin-top:.75rem" aria-live="polite">
       <p class="small pulse" id="fetchStatus" hidden style="font-weight:500"></p>
@@ -166,7 +167,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
       <button type="button" class="btn" id="switchSubBtn">بدّل نسخة الترجمة</button>
       <button type="button" class="btn" id="voiceBtn" aria-pressed="false">🔊 تشغيل الترجمة الصوتية</button>
     </div>
-    <div class="voice-panel" id="voiceBalanceBox" aria-label="التحكم في الصوت">
+    <div class="voice-panel" id="voiceBalanceBox" aria-label="التحكم في الصوت" style="display:block">
       <h2>🎚️ التحكم في الصوت</h2>
       <div class="voice-control">
         <label for="originalVolume">صوت الفيديو أثناء الترجمة: <span class="voice-value" id="originalVolumeVal">5٪</span></label>
@@ -186,6 +187,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
         <span class="xs dim">التلقائي يستنتج المتحدث من نص الترجمة وتناوب الحوار، لا من سماع صوت VK.</span>
       </div>
       <p class="small dim" id="voiceStatus" aria-live="polite" hidden style="margin:.35rem 0 0"></p>
+      <button type="button" class="btn" id="voiceRetryBtn" hidden style="margin-top:.5rem;font-weight:700">🔊 إعادة محاولة الترجمة الصوتية</button>
     </div>
     <p class="small dim" id="subInfo" aria-live="polite" hidden></p>
     <div class="row" style="margin-top:.75rem" id="secondaryControls">
@@ -1222,6 +1224,7 @@ function detectLang(list){
   return cyr>=lat?"ru":"en";
 }
 function startWithCues(list,session){
+  settings.showSubs=true;updateSubInfo();
   cancelVoice(true);
   list=list.map(function(c){return {start:c.start,end:c.end,text:repairMojibake(c.text)}});
   S.cues=list;S.arabic=list.map(function(){return null});S.failedCount=0;S.firstMs=null;
@@ -1531,6 +1534,7 @@ function failVoice(seq,detail){
   releaseOriginalDucking();closeVoiceAudioGraph();
   updateVoiceBtn();
   var btn=$("voiceBtn");if(btn)btn.textContent="🔊 إعادة محاولة الترجمة الصوتية";
+  var rb=$("voiceRetryBtn");if(rb)rb.hidden=false;
   setVoiceStatus("الترجمة الصوتية ما اشتغلتش: "+detail+" الزر رجع لوضع التشغيل — اضغط «إعادة محاولة» بعد تشغيل الفيديو، وتأكد إن صوت الجهاز مش مكتوم.");
 }
 function prefetchNextVoice(cueIdx){
@@ -1700,6 +1704,7 @@ function maybeSpeakArabic(force){
   speakArabicText(clean,rate,seq,idx,gender);
 }
 function toggleVoice(){
+  var rb=$("voiceRetryBtn");if(rb)rb.hidden=true;
   if(S.voice.on){stopVoice(true);return}
   S.voice.on=true;S.voice.lastIdx=-1;S.voice.lastText="";
   updateVoiceBtn();
@@ -1827,7 +1832,7 @@ function renderStatus(){
   if(S.cues.length&&S.progress.total>0&&S.progress.done<S.progress.total){
     warn.hidden=false;warn.textContent="الترجمة لسه جزئية ("+S.progress.done+"/"+S.progress.total+") — الملف هيشمل النص الأصلي مكان الجمل اللي ما اترجمتش بعد.";
   }else warn.hidden=true;
-  $("refetchBtn").hidden=!(S.ref&&S.stage==="error");
+  $("refetchBtn").hidden=!(S.ref&&(S.stage==="error"||$("errorBox").textContent));
   updateSubInfo();
   var sig=[!!S.ref,S.cues.length>0,S.jsApiOk,S.manual.playing,S.manual.rate].join("|");
   if(sig!==renderStatus._syncSig){renderStatus._syncSig=sig;renderSyncBox()}
@@ -1839,9 +1844,8 @@ function renderOverlay(){
   var ar=idx>=0?sanitizeArabic(S.arabic[idx],ru):null;
   var ov=$("overlay")||(pipWinRef?pipWinRef.document.getElementById("overlay"):null);
   var line=ov?ov.querySelector(".line"):null;
-  if(!ov||!line){var stripOnly=$("strip");if(stripOnly)stripOnly.hidden=true;return}
-  ov.className="overlay "+settings.position;
-  if(settings.showSubs&&S.ref&&(ar||ru)){
+  if(ov)ov.className="overlay "+settings.position;
+  if(ov&&line&&settings.showSubs&&S.ref&&(ar||ru)){
     ov.hidden=false;
     line.style.fontSize=(S.mini?Math.max(14,settings.fontSize-4):settings.fontSize)+"px";
     line.style.backgroundColor="rgba(0,0,0,"+(settings.bg/100)+")";
@@ -1849,11 +1853,15 @@ function renderOverlay(){
     line.setAttribute("lang",ar?"ar":(S.sourceLang||"ru"));
     line.innerHTML=ar?esc(ar)+(settings.showRussian&&ru?'<div class="ru">'+esc(ru)+"</div>":"")
                      :'<span dir="ltr" style="font-weight:500;opacity:.9">'+esc(ru)+"</span>";
-  }else ov.hidden=true;
+  }else if(ov)ov.hidden=true;
   var strip=$("strip");
-  if(S.cues.length>0&&settings.showSubs&&S.ref){
+  if(S.ref&&settings.showSubs&&S.cues.length===0){
     strip.hidden=false;
-    if(ar)strip.innerHTML='<p class="ar" dir="rtl" lang="ar">'+esc(ar)+"</p>";
+    strip.innerHTML='<span class="sub">الترجمة العربية الآن</span><p class="ar" dir="rtl" lang="ar" style="font-size:1rem">'+
+      (S.stage==="error"?"ما وصلتش ترجمة للفيديو ده — السبب مكتوب تحت المشغّل، واضغط «أعد جلب الترجمة بمسارات تانية».":"بجهّز الترجمة العربية… هتظهر هنا وتحت الفيديو أول ما توصل.")+"</p>";
+  }else if(S.cues.length>0&&settings.showSubs){
+    strip.hidden=false;
+    if(ar)strip.innerHTML='<span class="sub">الترجمة العربية الآن</span><p class="ar" dir="rtl" lang="ar">'+esc(ar)+"</p>";
     else if(ru)strip.innerHTML='<p class="ar" dir="ltr" style="font-size:1rem;font-weight:500">'+esc(ru)+'</p><span class="sub">(العربية بتتجهز…)</span>';
     else{
       var next=-1;for(var i=0;i<S.cues.length;i++)if(S.cues[i].start>S.currentTime+settings.offset){next=i;break}
@@ -2657,6 +2665,68 @@ try{
     }
   }catch(e){}
 })();
+
+/* ---------- self-repair: stale cache / saved voice settings ----------
+   A phone can keep an old shell or bad saved voice settings while a clean
+   browser works. Repair clears only this site's caches + voice settings,
+   keeps the current video to resume, and reloads once with a cache-buster. */
+var SHELL_VERSION="2026.12.28-9";
+function clearSiteCaches(){
+  var jobs=[];
+  if("caches" in window)jobs.push(caches.keys().then(function(keys){
+    return Promise.all(keys.map(function(k){return caches.delete(k)}));
+  }).catch(function(){}));
+  if("serviceWorker" in navigator&&navigator.serviceWorker.getRegistrations){
+    jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+      return Promise.all(regs.map(function(r){return r.unregister()}));
+    }).catch(function(){}));
+  }
+  return Promise.all(jobs);
+}
+function repairSite(){
+  var btn=$("repairBtn");
+  if(btn){btn.disabled=true;btn.textContent="🛠️ بصلّح وبحدّث…"}
+  try{
+    if(S.ref)sessionStorage.setItem("vkArabicResumeUrl",originalUrl(S.ref));
+    else if($("vkUrl").value.trim())sessionStorage.setItem("vkArabicResumeUrl",$("vkUrl").value.trim());
+    localStorage.removeItem("vkArabicVoiceBalance");
+    localStorage.removeItem("vkArabicShellVersion");
+    sessionStorage.setItem("vkArabicRepairDone",SHELL_VERSION);
+  }catch(e){}
+  clearSiteCaches().then(function(){
+    var u=new URL(window.location.href);
+    u.searchParams.set("repair",Date.now().toString(36));
+    window.location.replace(u.toString());
+  });
+}
+(function(){
+  var btn=$("repairBtn");if(btn)btn.onclick=repairSite;
+  var vrb=$("voiceRetryBtn");if(vrb)vrb.onclick=toggleVoice;
+  /* One-time cleanup when arriving on a new shell version. */
+  try{
+    if(localStorage.getItem("vkArabicShellVersion")!==SHELL_VERSION&&
+       sessionStorage.getItem("vkArabicShellCleaned")!==SHELL_VERSION){
+      sessionStorage.setItem("vkArabicShellCleaned",SHELL_VERSION);
+      if("caches" in window)caches.keys().then(function(keys){
+        return Promise.all(keys.filter(function(k){return k.indexOf("v9")<0})
+          .map(function(k){return caches.delete(k)}));
+      }).then(function(){
+        try{localStorage.setItem("vkArabicShellVersion",SHELL_VERSION)}catch(e){}
+      }).catch(function(){});
+      else try{localStorage.setItem("vkArabicShellVersion",SHELL_VERSION)}catch(e){}
+    }
+  }catch(e){}
+  /* Resume the video that was open before a repair reload. */
+  try{
+    var resume=sessionStorage.getItem("vkArabicResumeUrl");
+    if(resume){
+      sessionStorage.removeItem("vkArabicResumeUrl");
+      var parsed=parseVkInput(resume);
+      if(parsed){$("vkUrl").value=resume;loadVideo(parsed)}
+    }
+  }catch(e){}
+})();
+
 /* PWA: public link stays the same; installing only adds a home-screen
    shortcut/app shell on the visitor's own device. The service worker
    caches this site's shell files only, never VK videos or subtitles. */
@@ -2684,8 +2754,29 @@ window.addEventListener("appinstalled",function(){
     var box=$("noticeBox");if(box)box.scrollIntoView({behavior:"smooth",block:"center"});
   };
   if("serviceWorker" in navigator&&/^https?:$/.test(window.location.protocol)){
+    var hadController=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange",function(){
+      /* New shell took over an old one: reload exactly once per version. */
+      try{
+        if(hadController&&sessionStorage.getItem("vkArabicSwReloaded")!==SHELL_VERSION){
+          sessionStorage.setItem("vkArabicSwReloaded",SHELL_VERSION);
+          window.location.reload();
+        }
+      }catch(e){}
+    });
     window.addEventListener("load",function(){
-      navigator.serviceWorker.register("sw.js").catch(function(){});
+      navigator.serviceWorker.register("sw.js?v="+SHELL_VERSION,{updateViaCache:"none"})
+        .then(function(reg){
+          if(reg.waiting)reg.waiting.postMessage({type:"SKIP_WAITING"});
+          reg.addEventListener("updatefound",function(){
+            var nw=reg.installing;
+            if(nw)nw.addEventListener("statechange",function(){
+              if(nw.state==="installed"&&navigator.serviceWorker.controller)
+                nw.postMessage({type:"SKIP_WAITING"});
+            });
+          });
+          return reg.update();
+        }).catch(function(){});
     });
   }
 })();
