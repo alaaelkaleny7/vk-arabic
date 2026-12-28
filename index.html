@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0f17">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VK بالعربية">
 <title>VK بالعربية</title>
 <style>
 :root{color-scheme:dark;--bg:#0b0f17;--surface:#141b28;--surface2:#1b2436;--text:#f2f6fc;--dim:#93a4bb;--border:#263248;--accent:#0077ff;--accent2:#2b9bff;--on-accent:#fff;--warn:#ffb020;--ok:#2ecc8f;--bad:#ff6b6b}
@@ -76,7 +81,8 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-3</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-4</span></p>
+      <button type="button" class="btn" id="installBtn">ثبّت على الشاشة الرئيسية</button>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
     </div>
     <label for="vkUrl" class="sr-only">رابط فيديو VK</label>
@@ -2206,6 +2212,38 @@ try{
       if(parsed){$("vkUrl").value=originalUrl(parsed);loadVideo(parsed)}
     }
   }catch(e){}
+})();
+/* PWA: public link stays the same; installing only adds a home-screen
+   shortcut/app shell on the visitor's own device. The service worker
+   caches this site's shell files only, never VK videos or subtitles. */
+var deferredInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",function(e){
+  e.preventDefault();deferredInstallPrompt=e;
+  var b=$("installBtn");if(b)b.hidden=false;
+});
+window.addEventListener("appinstalled",function(){
+  deferredInstallPrompt=null;
+  var b=$("installBtn");if(b)b.hidden=true;
+  setNotice("اتثبت الموقع على الشاشة الرئيسية. الرابط العام نفسه لسه شغال لأي حد.");
+});
+(function(){
+  var btn=$("installBtn");
+  var standalone=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone;
+  if(btn&&standalone)btn.hidden=true;
+  if(btn)btn.onclick=function(){
+    if(deferredInstallPrompt){
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(function(){deferredInstallPrompt=null});
+      return;
+    }
+    setNotice("للتثبيت: على Android Chrome افتح قائمة ⋮ ثم «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على iPhone Safari اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية». التثبيت عندك بس، والرابط العام يفضل متاح لأي شخص.");
+    var box=$("noticeBox");if(box)box.scrollIntoView({behavior:"smooth",block:"center"});
+  };
+  if("serviceWorker" in navigator&&/^https?:$/.test(window.location.protocol)){
+    window.addEventListener("load",function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
 })();
 renderStatus();
 </script>
