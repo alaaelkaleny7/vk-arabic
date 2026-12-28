@@ -81,7 +81,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-6</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-7</span></p>
       <button type="button" class="btn" id="installBtn">ثبّت على الشاشة الرئيسية</button>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
     </div>
@@ -167,6 +167,25 @@ input[type="range"]{width:100%;min-height:2.5rem}
     </div>
     <p class="small dim" id="subInfo" aria-live="polite" hidden></p>
     <p class="small dim" id="voiceStatus" aria-live="polite" hidden></p>
+    <div class="card small" id="voiceBalanceBox" style="margin-top:.5rem;line-height:1.8">
+      <div class="row" style="align-items:center">
+        <label for="originalVolume" style="font-weight:700">صوت الفيديو أثناء الترجمة: <span id="originalVolumeVal">5٪</span></label>
+        <input type="range" id="originalVolume" min="0" max="50" step="1" value="5" style="flex:1;min-width:9rem">
+      </div>
+      <div class="row" style="align-items:center">
+        <label for="voiceGain" style="font-weight:700">قوة صوت الترجمة: <span id="voiceGainVal">160٪</span></label>
+        <input type="range" id="voiceGain" min="50" max="200" step="10" value="160" style="flex:1;min-width:9rem">
+      </div>
+      <div class="row" style="align-items:center">
+        <label for="voiceGender" style="font-weight:700">أصوات الترجمة:</label>
+        <select id="voiceGender" class="btn" aria-label="أصوات الترجمة رجل وامرأة">
+          <option value="auto">تلقائي رجل/امرأة</option>
+          <option value="male">رجل فقط</option>
+          <option value="female">امرأة فقط</option>
+        </select>
+        <span class="xs dim">التلقائي يستنتج المتحدث من نص الترجمة وتناوب الحوار، لا من سماع صوت VK.</span>
+      </div>
+    </div>
     <div class="card" id="settingsBox" hidden style="margin-top:.75rem">
       <label class="small" for="fontSize" style="display:block;font-weight:500">حجم الترجمة: <span id="fontSizeVal">20</span></label>
       <input type="range" id="fontSize" min="14" max="34" step="1" value="20">
@@ -485,7 +504,7 @@ var S={
   sourceLang:"ru",diag:[],anonToken:"",ownerId:"",image:"",relatedKind:"",
   autoMini:true,miniByUser:false,wakeLock:null,searchResults:[],
   externalSource:"",subCandidates:[],subCandidateIdx:-1,subMatchNote:"",
-  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,prefetch:null,source:"",testUntil:0}
+  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,bufferSource:null,prefetch:null,source:"",testUntil:0,duckTimer:null,duckPlayer:null,vkVolumeAck:false,duckStartedAt:0,duckWarned:false,audioCtx:null,gainNode:null,statusBase:"",speaker:"male",lastSpeakerIdx:-10,speakerByName:{}}
 };
 function sourceName(lang){
   return lang==="ru"?"الروسية":lang==="en"?"الإنجليزية":lang==="ar"?"العربية":("بلغة "+(lang||"غير معروفة"));
@@ -498,7 +517,13 @@ function diag(route,ok,msg){
     return "<li>"+(d.ok?"✅":"⛔")+" <b>"+esc(d.route)+"</b>"+(d.msg?" — "+esc(d.msg):"")+"</li>";
   }).join("");
 }
-var settings={fontSize:20,bg:65,position:"bottom",showRussian:false,showSubs:true,offset:0,theme:"dark"};
+var settings={fontSize:20,bg:65,position:"bottom",showRussian:false,showSubs:true,offset:0,theme:"dark",originalVolume:5,voiceGain:160,voiceGender:"auto"};
+try{
+  var savedVoiceBalance=JSON.parse(localStorage.getItem("vkArabicVoiceBalance")||"{}");
+  if(isFinite(savedVoiceBalance.originalVolume))settings.originalVolume=Math.max(0,Math.min(50,Number(savedVoiceBalance.originalVolume)));
+  if(isFinite(savedVoiceBalance.voiceGain))settings.voiceGain=Math.max(50,Math.min(200,Number(savedVoiceBalance.voiceGain)));
+  if(["auto","male","female"].indexOf(savedVoiceBalance.voiceGender)>=0)settings.voiceGender=savedVoiceBalance.voiceGender;
+}catch(e){}
 var player=null,elapsedTimer=null,clockTimer=null;
 
 function setNotice(msg){var b=$("noticeBox");b.hidden=!msg;b.textContent=msg||""}
@@ -1208,6 +1233,7 @@ function arabicVoice(){
 }
 function setVoiceStatus(msg){
   var el=$("voiceStatus");if(!el)return;
+  S.voice.statusBase=msg||"";
   el.hidden=!msg;el.textContent=msg||"";
 }
 function updateVoiceBtn(){
@@ -1215,44 +1241,201 @@ function updateVoiceBtn(){
   btn.textContent=S.voice.on?"🔇 إيقاف الترجمة الصوتية":"🔊 تشغيل الترجمة الصوتية";
   btn.setAttribute("aria-pressed",String(!!S.voice.on));
 }
-function duckOriginalAudio(on){
+function saveVoiceBalance(){
+  try{localStorage.setItem("vkArabicVoiceBalance",JSON.stringify({
+    originalVolume:settings.originalVolume,voiceGain:settings.voiceGain,voiceGender:settings.voiceGender
+  }))}catch(e){}
+}
+function syncVoiceBalanceControls(){
+  var ov=$("originalVolume"),vg=$("voiceGain"),gd=$("voiceGender");
+  if(ov){ov.value=settings.originalVolume;$("originalVolumeVal").textContent=settings.originalVolume+"٪"}
+  if(vg){vg.value=settings.voiceGain;$("voiceGainVal").textContent=settings.voiceGain+"٪"}
+  if(gd)gd.value=settings.voiceGender;
+}
+function voiceBalanceText(){
+  var txt=" صوت الفيديو مضبوط على "+settings.originalVolume+"٪ وقوة العربية "+settings.voiceGain+"٪.";
+  if(S.voice.on&&S.ref&&!S.voice.vkVolumeAck&&S.voice.duckStartedAt&&Date.now()-S.voice.duckStartedAt>2500){
+    txt+=" مشغّل VK لسه ما أكدش خفض الصوت؛ لو الأصلي لسه عالي اخفضه يدويًا من المشغّل نفسه.";
+  }
+  return txt;
+}
+function applyVoiceGain(){
+  if(S.voice.gainNode){
+    try{S.voice.gainNode.gain.value=settings.voiceGain/100}catch(e){}
+  }
+  if(S.voice.audio){try{S.voice.audio.volume=1}catch(e){}}
+}
+function ensureVoiceAudioGraph(audio){
+  /* Online MP3s are played from local Blob URLs, so WebAudio can amplify
+     them without CORS taint. Gain is user-controlled (default 1.6). */
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return false;
+    if(!S.voice.audioCtx){
+      S.voice.audioCtx=new AC();
+      S.voice.gainNode=S.voice.audioCtx.createGain();
+      S.voice.gainNode.connect(S.voice.audioCtx.destination);
+    }
+    if(S.voice.audioCtx.state==="suspended")S.voice.audioCtx.resume();
+    applyVoiceGain();
+    if(audio&&!audio._voiceSource){
+      audio._voiceSource=S.voice.audioCtx.createMediaElementSource(audio);
+      audio._voiceSource.connect(S.voice.gainNode);
+    }
+    return true;
+  }catch(e){return false}
+}
+function closeVoiceAudioGraph(){
+  try{if(S.voice.gainNode)S.voice.gainNode.disconnect()}catch(e){}
+  S.voice.gainNode=null;
+  if(S.voice.audioCtx){
+    try{S.voice.audioCtx.close()}catch(e){}
+    S.voice.audioCtx=null;
+  }
+}
+function applyOriginalVolume(){
+  if(!S.voice.on)return;
+  var target=settings.originalVolume/100;
   var lv=$("localVideo");
   try{
-    if(on&&!S.voice.ducked){
-      if(lv&&!$("localBox").hidden){
-        S.voice.prevLocalVolume=lv.volume;lv.volume=Math.min(lv.volume,0.2);
-      }
-      if(player&&player.setVolume){
-        if(player.getVolume){var v=player.getVolume();if(typeof v==="number")S.voice.prevVkVolume=v}
-        player.setVolume(0.2);
-      }
-      S.voice.ducked=true;
-    }else if(!on&&S.voice.ducked){
-      if(lv&&S.voice.prevLocalVolume!==null)lv.volume=S.voice.prevLocalVolume;
-      if(player&&player.setVolume&&S.voice.prevVkVolume!==null)player.setVolume(S.voice.prevVkVolume);
-      S.voice.prevLocalVolume=null;S.voice.prevVkVolume=null;S.voice.ducked=false;
+    if(lv&&!$("localBox").hidden&&lv.src){
+      if(S.voice.prevLocalVolume===null)S.voice.prevLocalVolume=lv.volume;
+      lv.volume=target;
     }
-  }catch(e){/* VK may not expose volume control; voice still works */}
+  }catch(e){}
+  try{
+    if(player&&player.setVolume){
+      if(S.voice.duckPlayer!==player){
+        S.voice.duckPlayer=player;
+        S.voice.vkVolumeAck=false;
+        S.voice.duckStartedAt=Date.now();
+        S.voice.duckWarned=false;
+        if(S.voice.prevVkVolume===null&&player.getVolume){
+          var v=player.getVolume();
+          if(typeof v==="number"&&isFinite(v))S.voice.prevVkVolume=Math.max(0,Math.min(1,v));
+        }
+      }
+      /* VK's official videoplayer.js starts volume at 1 and forwards this
+         value as set_volume; the scale is 0..1, not 0..100. Reapply while
+         voice is enabled so the original cannot jump back between cues. */
+      player.setVolume(target);
+    }else if(S.ref&&!S.voice.duckStartedAt){
+      S.voice.duckStartedAt=Date.now();
+    }
+  }catch(e){}
+  if(S.ref&&!S.voice.vkVolumeAck&&!S.voice.duckWarned&&S.voice.duckStartedAt&&Date.now()-S.voice.duckStartedAt>2500){
+    S.voice.duckWarned=true;
+    if(S.voice.statusBase)setVoiceStatus(S.voice.statusBase.split(" صوت الفيديو مضبوط")[0]+voiceBalanceText());
+  }
+}
+function startOriginalDucking(){
+  if(!S.voice.ducked){
+    S.voice.ducked=true;
+    S.voice.duckStartedAt=Date.now();
+    S.voice.duckWarned=false;
+  }
+  applyOriginalVolume();
+  if(!S.voice.duckTimer){
+    S.voice.duckTimer=setInterval(applyOriginalVolume,700);
+  }
+}
+function releaseOriginalDucking(){
+  if(S.voice.duckTimer){clearInterval(S.voice.duckTimer);S.voice.duckTimer=null}
+  var lv=$("localVideo");
+  try{
+    if(lv&&S.voice.prevLocalVolume!==null)lv.volume=S.voice.prevLocalVolume;
+  }catch(e){}
+  try{
+    if(player&&player.setVolume&&S.voice.prevVkVolume!==null)player.setVolume(S.voice.prevVkVolume);
+  }catch(e){}
+  S.voice.prevLocalVolume=null;S.voice.prevVkVolume=null;
+  S.voice.ducked=false;S.voice.duckPlayer=null;S.voice.vkVolumeAck=false;
+  S.voice.duckStartedAt=0;S.voice.duckWarned=false;
+}
+function duckOriginalAudio(on){
+  /* Compatibility wrapper: ducking now lasts for the whole voice session,
+     not one cue. Pausing/seeking between cues must not restore the original. */
+  if(on)startOriginalDucking();
+  else if(!S.voice.on)releaseOriginalDucking();
 }
 function disposeVoiceAudio(audio){
   if(!audio)return;
   try{audio.pause()}catch(e){}
+  try{if(audio._voiceSource)audio._voiceSource.disconnect()}catch(e){}
+  audio._voiceSource=null;
   try{audio.removeAttribute("src");audio.load()}catch(e){}
 }
 function cancelVoice(reset){
   S.voice.seq++;
   if("speechSynthesis" in window){try{window.speechSynthesis.cancel()}catch(e){}}
   disposeVoiceAudio(S.voice.audio);S.voice.audio=null;
+  if(S.voice.bufferSource){try{S.voice.bufferSource.onended=null;S.voice.bufferSource.stop()}catch(e){}try{S.voice.bufferSource.disconnect()}catch(e){}S.voice.bufferSource=null}
   if(S.voice.prefetch){disposeVoiceAudio(S.voice.prefetch.audio);S.voice.prefetch=null}
   S.voice.speaking=false;S.voice.testUntil=0;
-  duckOriginalAudio(false);
   if(reset){S.voice.lastIdx=-1;S.voice.lastText=""}
 }
 function stopVoice(disable){
   if(disable)S.voice.on=false;
   cancelVoice(true);
+  if(disable){releaseOriginalDucking();closeVoiceAudioGraph()}
   updateVoiceBtn();
   if(disable)setVoiceStatus("الترجمة الصوتية واقفة.");
+}
+/* Speaker choice is inferred from subtitle text only. A web page cannot
+   hear or analyse the audio inside VK's cross-origin iframe. */
+function inferSpeakerGender(text,cueIdx){
+  if(settings.voiceGender==="male"||settings.voiceGender==="female")return settings.voiceGender;
+  var clean=cleanVoiceText(text);
+  var named=clean.match(/^([^\-:：]{2,28})[:：]\s*/);
+  if(named){
+    var name=named[1].trim().toLowerCase();
+    if(!S.voice.speakerByName[name]){
+      var femaleName=/(مريم|سارة|ليلى|نور|هند|فاطمة|عائشة|مارتا|آنا|إيلينا|ناتاليا|أولغا|تاتيانا|maria|anna|elena|natalia|olga|tatiana|sarah|mary|woman|girl|mother|sister|жена|мать|сестра|девушка)/i.test(name);
+      var maleName=/(أحمد|محمد|علي|عمر|يوسف|إيفان|ديمتري|أليكسي|سيرغي|فلاديمير|ivan|dmitri|alexei|sergei|vladimir|john|man|boy|father|brother|муж|отец|брат|парень)/i.test(name);
+      S.voice.speakerByName[name]=femaleName?"female":(maleName?"male":(Object.keys(S.voice.speakerByName).length%2?"female":"male"));
+    }
+    S.voice.speaker=S.voice.speakerByName[name];
+    S.voice.lastSpeakerIdx=cueIdx;
+    return S.voice.speaker;
+  }
+  var dialogueLines=clean.split(/\s[-–—]\s/).filter(Boolean);
+  var startsDialogue=/^[-–—]\s/.test(clean);
+  if(dialogueLines.length>1||startsDialogue){
+    /* A dash-led exchange usually alternates speakers. Toggle only when
+       cues are close together; a distant new scene starts as male. */
+    if(cueIdx>=0&&Math.abs(cueIdx-S.voice.lastSpeakerIdx)<=3){
+      S.voice.speaker=S.voice.speaker==="male"?"female":"male";
+    }else{
+      S.voice.speaker="male";
+    }
+    S.voice.lastSpeakerIdx=cueIdx;
+    return S.voice.speaker;
+  }
+  if(cueIdx>=0&&Math.abs(cueIdx-S.voice.lastSpeakerIdx)>8){
+    S.voice.speaker="male";S.voice.lastSpeakerIdx=cueIdx;
+  }
+  return S.voice.speaker||"male";
+}
+function stripSpeakerLabel(text){
+  return cleanVoiceText(text).replace(/^([^\-:：]{2,28})[:：]\s*/,"").trim()||cleanVoiceText(text);
+}
+function arabicVoices(){
+  if(!("speechSynthesis" in window))return [];
+  return (window.speechSynthesis.getVoices()||[]).filter(function(v){return /^ar([\-_]|$)/i.test(v.lang||"")});
+}
+function arabicVoiceForGender(gender){
+  var voices=arabicVoices();
+  if(!voices.length)return null;
+  if(voices.length===1)return voices[0];
+  var female=/(female|woman|zira|salma|layla|leila|mariam|noura|huda|fatima|aisha|امرأة|نسائي)/i;
+  var male=/(male|man|hamdan|naayf|majed|tarik|omar|ahmed|mohamed|رجل|رجالي)/i;
+  var wanted=gender==="female"?female:male;
+  var other=gender==="female"?male:female;
+  return voices.filter(function(v){return wanted.test(v.name||"")})[0]||
+    voices.filter(function(v){return !other.test(v.name||"")})[0]||voices[0];
+}
+function speakerPitch(gender){
+  return gender==="female"?1.18:0.88;
 }
 function voiceContext(){
   var lv=$("localVideo");
@@ -1328,13 +1511,14 @@ function voiceStillCurrent(seq,cueIdx){
 }
 function finishVoice(seq){
   if(seq!==S.voice.seq)return;
-  S.voice.speaking=false;S.voice.audio=null;S.voice.testUntil=0;
-  duckOriginalAudio(false);
+  S.voice.speaking=false;S.voice.audio=null;S.voice.bufferSource=null;S.voice.testUntil=0;
+  /* Keep the original ducked between cues while voice remains enabled. */
 }
 function failVoice(seq,detail){
   if(seq!==S.voice.seq||!S.voice.on)return;
   S.voice.on=false;
   finishVoice(seq);
+  releaseOriginalDucking();closeVoiceAudioGraph();
   updateVoiceBtn();
   var btn=$("voiceBtn");if(btn)btn.textContent="🔊 إعادة محاولة الترجمة الصوتية";
   setVoiceStatus("الترجمة الصوتية ما اشتغلتش: "+detail+" الزر رجع لوضع التشغيل — اضغط «إعادة محاولة» بعد تشغيل الفيديو، وتأكد إن صوت الجهاز مش مكتوم.");
@@ -1344,7 +1528,7 @@ function prefetchNextVoice(cueIdx){
   var next=cueIdx+1;
   if(next>=S.cues.length||S.voice.prefetch&&S.voice.prefetch.idx===next)return;
   var text=sanitizeArabic(S.arabic[next],S.cues[next].text);
-  var chunks=splitVoiceText(text||"");
+  var chunks=splitVoiceText(stripSpeakerLabel(text||""));
   if(!chunks.length)return;
   var audio=new Audio();
   audio.preload="auto";
@@ -1353,77 +1537,125 @@ function prefetchNextVoice(cueIdx){
     if(S.voice.prefetch&&S.voice.prefetch.audio===audio)audio.src=url;
   }).catch(function(){});
 }
-function speakOnlineVoice(clean,rate,seq,cueIdx){
+var voiceBufferCache={};
+function decodeVoiceUrl(url){
+  if(voiceBufferCache[url])return voiceBufferCache[url];
+  if(!ensureVoiceAudioGraph(null))return Promise.reject(new Error("WebAudio غير متاح"));
+  var promise=fetch(url).then(function(r){return r.arrayBuffer()}).then(function(buf){
+    return S.voice.audioCtx.decodeAudioData(buf.slice(0));
+  });
+  voiceBufferCache[url]=promise;
+  promise.catch(function(){delete voiceBufferCache[url]});
+  return promise;
+}
+function speakOnlineVoice(clean,rate,seq,cueIdx,gender){
   var chunks=splitVoiceText(clean);
   if(!chunks.length){finishVoice(seq);return}
+  gender=gender||"male";
+  var pitch=speakerPitch(gender);
   S.voice.source="online";
-  setVoiceStatus("بجهّز الصوت العربي عبر الإنترنت…");
-  duckOriginalAudio(true);
-  function playChunk(i){
-    if(!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
-    if(i>=chunks.length){finishVoice(seq);return}
+  setVoiceStatus("بجهّز الصوت العربي عبر الإنترنت…"+voiceBalanceText());
+  startOriginalDucking();
+  function statusPlaying(){
+    setVoiceStatus("الترجمة الصوتية شغالة بصوت عربي عبر الإنترنت ("+(gender==="female"?"امرأة":"رجل")+"). اضغط الزر تاني للإيقاف فورًا."+voiceBalanceText());
+  }
+  function playElement(url,i,advancedRef){
     var audio=new Audio();
-    audio.preload="auto";
+    audio.preload="auto";audio.volume=1;
+    audio.src=url;
     S.voice.audio=audio;S.voice.speaking=true;
-    audio.playbackRate=Math.max(0.8,Math.min(2.4,rate));
-    if("preservesPitch" in audio)audio.preservesPitch=true;
-    var advanced=false;
+    /* Fallback pitch shift: preservesPitch=false and playbackRate carries
+       the pitch factor. WebAudio path below compensates duration exactly. */
+    audio.playbackRate=Math.max(0.7,Math.min(2.6,rate*pitch));
+    if("preservesPitch" in audio)audio.preservesPitch=false;
+    ensureVoiceAudioGraph(audio);applyVoiceGain();
     audio.onended=function(){
-      if(advanced)return;advanced=true;
-      if(voiceStillCurrent(seq,cueIdx))playChunk(i+1);
-      else finishVoice(seq);
+      if(advancedRef.done)return;advancedRef.done=true;
+      if(voiceStillCurrent(seq,cueIdx))playChunk(i+1);else finishVoice(seq);
     };
     audio.onerror=function(){
-      if(advanced||seq!==S.voice.seq)return;advanced=true;
+      if(advancedRef.done||seq!==S.voice.seq)return;advancedRef.done=true;
       failVoice(seq,"ملف الصوت اللي وصل ما اشتغلش في المتصفح.");
     };
     audio.onplaying=function(){
       if(!voiceStillCurrent(seq,cueIdx)){disposeVoiceAudio(audio);finishVoice(seq);return}
-      setVoiceStatus("الترجمة الصوتية شغالة بصوت عربي عبر الإنترنت. اضغط الزر تاني للإيقاف فورًا.");
+      statusPlaying();
     };
+    var playPromise;
+    try{playPromise=audio.play()}catch(e){playPromise=null}
+    if(playPromise&&playPromise.catch)playPromise.catch(function(err){
+      if(advancedRef.done||seq!==S.voice.seq)return;
+      if(!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
+      advancedRef.done=true;
+      failVoice(seq,"المتصفح منع تشغيل ملف الصوت ("+String(err&&err.name||"خطأ تشغيل")+").");
+    });
+  }
+  function playChunk(i){
+    if(!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
+    if(i>=chunks.length){finishVoice(seq);return}
+    S.voice.speaking=true;
+    var advancedRef={done:false};
     fetchVoiceBlob(chunks[i],i,chunks.length).then(function(url){
-      if(advanced||seq!==S.voice.seq||!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
-      audio.src=url;
-      var playPromise;
-      try{playPromise=audio.play()}catch(e){playPromise=null}
-      if(playPromise&&playPromise.catch)playPromise.catch(function(err){
-        if(advanced||seq!==S.voice.seq)return;
-        if(!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
-        advanced=true;
-        failVoice(seq,"المتصفح منع تشغيل ملف الصوت ("+String(err&&err.name||"خطأ تشغيل")+").");
+      if(advancedRef.done||seq!==S.voice.seq||!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
+      decodeVoiceUrl(url).then(function(buffer){
+        if(advancedRef.done||seq!==S.voice.seq||!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
+        try{
+          var source=S.voice.audioCtx.createBufferSource();
+          source.buffer=buffer;
+          /* detune shifts pitch; dividing playbackRate by the same factor
+             compensates duration, so cue timing stays aligned. */
+          source.detune.value=1200*Math.log(pitch)/Math.log(2);
+          source.playbackRate.value=Math.max(0.7,Math.min(2.6,rate/pitch));
+          source.connect(S.voice.gainNode);
+          applyVoiceGain();
+          S.voice.bufferSource=source;
+          source.onended=function(){
+            if(advancedRef.done)return;advancedRef.done=true;
+            if(S.voice.bufferSource===source)S.voice.bufferSource=null;
+            if(voiceStillCurrent(seq,cueIdx))playChunk(i+1);else finishVoice(seq);
+          };
+          source.start();
+          statusPlaying();
+        }catch(e){
+          playElement(url,i,advancedRef);
+        }
+      }).catch(function(){
+        if(!advancedRef.done&&seq===S.voice.seq&&voiceStillCurrent(seq,cueIdx))playElement(url,i,advancedRef);
       });
     }).catch(function(err){
-      if(advanced||seq!==S.voice.seq)return;advanced=true;
+      if(advancedRef.done||seq!==S.voice.seq)return;advancedRef.done=true;
       failVoice(seq,"خدمة الصوت العربي عبر الإنترنت ما ردّتش بملف صوت صالح ("+String(err&&err.message||err).slice(0,120)+").");
     });
     if(i===0)prefetchNextVoice(cueIdx);
   }
   playChunk(0);
 }
-function speakArabicText(clean,rate,seq,cueIdx){
-  var voice=arabicVoice();
+function speakArabicText(clean,rate,seq,cueIdx,gender){
+  gender=gender||inferSpeakerGender(clean,cueIdx);
+  clean=stripSpeakerLabel(clean);
+  var voice=arabicVoiceForGender(gender);
   if(!voice||!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){
-    speakOnlineVoice(clean,rate,seq,cueIdx);
+    speakOnlineVoice(clean,rate,seq,cueIdx,gender);
     return;
   }
   S.voice.source="device";
-  setVoiceStatus("الترجمة الصوتية شغالة بصوت الجهاز العربي. اضغط الزر تاني للإيقاف فورًا.");
-  duckOriginalAudio(true);
+  setVoiceStatus("الترجمة الصوتية شغالة بصوت الجهاز العربي ("+(gender==="female"?"امرأة":"رجل")+"). اضغط الزر تاني للإيقاف فورًا."+voiceBalanceText());
+  startOriginalDucking();
   var utter=new SpeechSynthesisUtterance(clean);
   utter.voice=voice;utter.lang=voice.lang||"ar";
   utter.rate=Math.max(0.8,Math.min(2.4,rate));
-  utter.pitch=1;utter.volume=1;
+  utter.pitch=speakerPitch(gender);utter.volume=1;
   S.voice.speaking=true;
   var settled=false;
   utter.onend=function(){if(!settled){settled=true;finishVoice(seq)}};
   utter.onerror=function(){
     if(settled||seq!==S.voice.seq)return;settled=true;
-    if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx);
+    if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx,gender);
     else finishVoice(seq);
   };
   try{window.speechSynthesis.speak(utter)}
   catch(e){
-    if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx);
+    if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx,gender);
     else finishVoice(seq);
   }
 }
@@ -1443,7 +1675,8 @@ function maybeSpeakArabic(force){
   var cue=S.cues[idx];
   var remaining=(cue.end-(ctx.time+settings.offset))/Math.max(0.25,ctx.rate);
   if(remaining<0.35&&!force)return;
-  var clean=cleanVoiceText(text);
+  var gender=inferSpeakerGender(text,idx);
+  var clean=stripSpeakerLabel(text);
   if(clean.length<2)return;
   var elapsed=(ctx.time+settings.offset)-cue.start;
   if(!force&&elapsed>Math.max(2,(cue.end-cue.start)*0.75)&&clean.length>45){
@@ -1454,13 +1687,15 @@ function maybeSpeakArabic(force){
   var secondsAtNormal=Math.max(0.8,clean.length/13);
   var rate=Math.max(0.85,Math.min(2.4,secondsAtNormal/Math.max(0.8,remaining)));
   S.voice.lastIdx=idx;S.voice.lastText=text;
-  speakArabicText(clean,rate,seq,idx);
+  speakArabicText(clean,rate,seq,idx,gender);
 }
 function toggleVoice(){
   if(S.voice.on){stopVoice(true);return}
   S.voice.on=true;S.voice.lastIdx=-1;S.voice.lastText="";
   updateVoiceBtn();
-  setVoiceStatus("بشغّل الترجمة الصوتية دلوقتي…");
+  ensureVoiceAudioGraph(null);
+  startOriginalDucking();
+  setVoiceStatus("بشغّل الترجمة الصوتية دلوقتي…"+voiceBalanceText());
   /* Start inside this click so Android Chrome unlocks audio immediately. */
   var got=currentVoiceCue();
   if(got.ctx.playing&&got.idx>=0&&got.text){
@@ -1470,7 +1705,7 @@ function toggleVoice(){
   cancelVoice(false);
   var seq=S.voice.seq;
   S.voice.testUntil=Date.now()+2500;
-  speakArabicText("الترجمة الصوتية تعمل الآن",1,seq,-1);
+  speakArabicText("الترجمة الصوتية تعمل الآن",1,seq,-1,settings.voiceGender==="female"?"female":"male");
 }
 if("speechSynthesis" in window&&window.speechSynthesis.addEventListener){
   window.speechSynthesis.addEventListener("voiceschanged",function(){
@@ -1783,8 +2018,16 @@ function initVkApi(){
       player=window.VK.VideoPlayer(iframe);
       player.on("timeupdate",function(){
         try{var t=player.getCurrentTime();if(typeof t==="number"&&isFinite(t)){S.jsApiOk=true;setTime(t);renderSyncBox()}}catch(e){}
+        if(S.voice.on&&!S.voice.vkVolumeAck)applyOriginalVolume();
       });
-      player.on("started",function(){S.playing=true;S.jsApiOk=true;syncPlayBtn();renderSyncBox()});
+      player.on("inited",function(){S.jsApiOk=true;if(S.voice.on)applyOriginalVolume()});
+      player.on("started",function(){S.playing=true;S.jsApiOk=true;if(S.voice.on)applyOriginalVolume();syncPlayBtn();renderSyncBox()});
+      player.on("resumed",function(){S.playing=true;S.jsApiOk=true;if(S.voice.on)applyOriginalVolume();syncPlayBtn();renderSyncBox()});
+      player.on("volumechange",function(data){
+        if(S.voice.on&&data&&typeof data.volume==="number"&&Math.abs(data.volume-settings.originalVolume/100)<0.02){
+          S.voice.vkVolumeAck=true;
+        }
+      });
       player.on("paused",function(){S.playing=false;cancelVoice(true);duckOriginalAudio(false);syncPlayBtn()});
       player.on("seeked",function(){try{var t=player.getCurrentTime();if(typeof t==="number")setTime(t)}catch(e){}});
       player.on("ended",function(){S.playing=false;stopVoice(true);syncPlayBtn()});
@@ -1811,6 +2054,7 @@ window.addEventListener("message",function(e){
   S.apiEvents.count++;if(name)S.apiEvents.last=String(name);
   var t=(typeof data.time==="number")?data.time:(typeof data.currentTime==="number"?data.currentTime:null);
   if(t!==null&&isFinite(t)){S.jsApiOk=true;setTime(t);renderSyncBox()}
+  if(S.voice.on&&typeof data.volume==="number"&&Math.abs(data.volume-settings.originalVolume/100)<0.02)S.voice.vkVolumeAck=true;
   if(/started|play/i.test(String(name))){S.playing=true;syncPlayBtn()}
   if(/paused|ended/i.test(String(name))){S.playing=false;cancelVoice(true);duckOriginalAudio(false);syncPlayBtn()}
 });
@@ -1918,6 +2162,7 @@ function loadVideo(ref,knownTitle){
 }
 function switchHost(host){
   S.embedHost=host;S.jsApiOk=false;S.playerLoaded=false;player=null;
+  S.voice.duckPlayer=null;S.voice.vkVolumeAck=false;S.voice.duckStartedAt=Date.now();S.voice.duckWarned=false;
   S.triedHosts[host]=1;
   if(S.ref)$("vkFrame").src=embedUrl(S.ref,host);
   $("hostBtn").textContent="بدّل خادم المشغّل (دلوقتي: "+(host==="vkvideo.ru"?"VK Video":"VK.com")+")";
@@ -2194,6 +2439,7 @@ $("hostBtn").onclick=function(){
 $("reloadBtn").onclick=function(){
   if(!S.ref)return;
   S.playerLoaded=false;player=null;S.playerNonce++;
+  S.voice.duckPlayer=null;S.voice.vkVolumeAck=false;S.voice.duckStartedAt=Date.now();S.voice.duckWarned=false;
   $("vkFrame").src=embedUrl(S.ref,S.embedHost);
   setNotice("بعيد تحميل المشغّل… لو لسه بيقول «الصفحة غير موجودة»، اضغط «بدّل خادم المشغّل».");
   setTimeout(initVkApi,600);
@@ -2225,6 +2471,28 @@ $("refetchBtn").onclick=function(){if(S.ref)loadVideo(S.ref,S.title)};
 $("settingsBtn").onclick=function(){
   var box=$("settingsBox");box.hidden=!box.hidden;
   $("settingsBtn").setAttribute("aria-expanded",String(!box.hidden));
+};
+syncVoiceBalanceControls();
+$("originalVolume").oninput=function(e){
+  settings.originalVolume=Number(e.target.value);
+  $("originalVolumeVal").textContent=settings.originalVolume+"٪";
+  saveVoiceBalance();
+  S.voice.vkVolumeAck=false;S.voice.duckStartedAt=Date.now();S.voice.duckWarned=false;
+  if(S.voice.on){applyOriginalVolume();setVoiceStatus(((S.voice.statusBase||"الترجمة الصوتية شغالة.").split(" صوت الفيديو مضبوط")[0])+voiceBalanceText())}
+};
+$("voiceGain").oninput=function(e){
+  settings.voiceGain=Number(e.target.value);
+  $("voiceGainVal").textContent=settings.voiceGain+"٪";
+  saveVoiceBalance();applyVoiceGain();
+  if(S.voice.on)setVoiceStatus(((S.voice.statusBase||"الترجمة الصوتية شغالة.").split(" صوت الفيديو مضبوط")[0])+voiceBalanceText());
+};
+$("voiceGender").onchange=function(e){
+  settings.voiceGender=e.target.value;
+  saveVoiceBalance();
+  /* Apply from the next cue; reset last cue so a playing cue can restart
+     in the newly chosen voice when the user toggles or seeks. */
+  S.voice.lastIdx=-1;S.voice.lastText="";
+  if(S.voice.on)setVoiceStatus("أصوات الترجمة: "+(settings.voiceGender==="auto"?"تلقائي رجل/امرأة من نص الترجمة":settings.voiceGender==="female"?"امرأة فقط":"رجل فقط")+" — هيتطبق من الجملة الجاية."+voiceBalanceText());
 };
 $("retryBtn").onclick=function(){
   var session=++S.session;S.startStamp=Date.now();

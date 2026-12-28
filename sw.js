@@ -1,7 +1,7 @@
 /* Light app-shell cache only.
    Cross-origin requests (VK video, subtitle sources, translation services)
    are never cached by this worker. */
-const CACHE = "vk-arabic-shell-v6";
+const CACHE = "vk-arabic-shell-v7";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
