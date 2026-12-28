@@ -1,0 +1,1778 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>VK بالعربية</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f17;--surface:#141b28;--surface2:#1b2436;--text:#f2f6fc;--dim:#93a4bb;--border:#263248;--accent:#0077ff;--accent2:#2b9bff;--on-accent:#fff;--warn:#ffb020;--ok:#2ecc8f;--bad:#ff6b6b}
+:root[data-theme="light"]{color-scheme:light;--bg:#eef2f8;--surface:#fff;--surface2:#e3ebf6;--text:#101826;--dim:#5a6b82;--border:#c9d6e8;--accent:#0077ff;--accent2:#0062d6;--warn:#9a6700;--ok:#0d7a52;--bad:#c92a2a}
+*{box-sizing:border-box}
+html{font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.5rem}
+button{font:inherit;cursor:pointer}
+main{max-width:48rem;margin:0 auto;padding:.75rem .75rem 7rem}
+.btn{border-radius:.75rem;background:var(--surface2);padding:.5rem .75rem;font-size:.875rem;font-weight:500;color:var(--text);border:1px solid var(--border);text-decoration:none;display:inline-flex;align-items:center;gap:.35rem}
+.btn:active{transform:scale(.98)}
+.btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn-primary{border-radius:.75rem;background:var(--accent);padding:.75rem 1.25rem;font-size:1rem;font-weight:700;color:var(--on-accent);border:0;box-shadow:0 8px 24px rgba(0,119,255,.35)}
+.btn-primary:active{transform:scale(.98)}
+.btn:disabled,.btn-primary:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.card{border:1px solid var(--border);background:var(--surface);border-radius:1rem;padding:1rem}
+.dim{color:var(--dim)} .small{font-size:.875rem} .xs{font-size:.75rem}
+textarea,input[type="text"],input[type="url"],input[type="search"],input[type="number"]{width:100%;border-radius:.75rem;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:.75rem 1rem;font-size:1rem;outline:none;font-family:inherit}
+textarea:focus,input:focus{border-color:var(--accent)}
+.ltr{direction:ltr;text-align:left}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1{font-size:1.125rem;line-height:1.4;margin:.5rem 0}
+h2{font-size:1rem;margin:0 0 .5rem}
+section{margin-top:1rem}
+.player-wrap{position:relative;aspect-ratio:16/9;width:100%}
+.player-shell{position:absolute;inset:0;overflow:hidden;border-radius:1rem;background:#000}
+.player-shell.mini{position:fixed;inset-inline:.5rem;bottom:calc(.5rem + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));top:auto;z-index:60;max-width:26rem;margin-inline:auto;aspect-ratio:16/9;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+.player-shell iframe,.player-shell video{width:100%;height:100%;border:0;display:block}
+.overlay{pointer-events:none;position:absolute;left:0;right:0;inset-inline:0;z-index:30;display:flex;justify-content:center;padding:0 .75rem}
+/* Arabic line sits at the bottom of the video, directly above VK's own
+   control bar / progress strip — never at the top of the frame. */
+.overlay.bottom{top:auto;bottom:max(3.6rem,12.5%)} .overlay.top{bottom:auto;top:4%}
+.player-shell:fullscreen .overlay.bottom{bottom:max(4.5rem,10%)}
+.player-shell.mini .overlay.bottom{bottom:max(2.6rem,12.5%)}
+.overlay .line{max-width:min(94%,42rem);border-radius:.5rem;border:1px solid rgba(255,255,255,.25);padding:.375rem .75rem;text-align:center;font-weight:700;line-height:1.35;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);direction:rtl;unicode-bidi:plaintext;overflow-wrap:break-word}
+.overlay .ru{margin-top:.125rem;font-size:.72em;font-weight:500;opacity:.85;direction:ltr}
+.strip{margin-top:.5rem;border-radius:1rem;border:2px solid var(--accent);background:#000;padding:.75rem 1rem;text-align:center;color:#fff}
+.strip .ar{font-size:1.25rem;font-weight:700;line-height:1.4;margin:0;direction:rtl;unicode-bidi:plaintext;overflow-wrap:break-word}
+.strip .sub{font-size:.75rem;color:rgba(255,255,255,.65)}
+.progress{height:.5rem;overflow:hidden;border-radius:999px;background:var(--surface2)}
+.progress>div{height:100%;background:var(--accent);transition:width .3s}
+.related{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;list-style:none;margin:0;padding:0}
+@media(min-width:640px){.related{grid-template-columns:repeat(3,1fr)}}
+.related button{width:100%;background:none;border:0;color:var(--text);text-align:right;padding:0}
+.related .thumb{position:relative;display:flex;aspect-ratio:16/9;align-items:center;justify-content:center;border-radius:.75rem;background:#000;color:rgba(255,255,255,.7);font-size:1.75rem;overflow:hidden}
+.related .dur{position:absolute;bottom:.25rem;left:.25rem;border-radius:.25rem;background:rgba(0,0,0,.75);padding:.1rem .375rem;font-family:monospace;font-size:11px;color:#fff;direction:ltr}
+.related .t{margin-top:.375rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.875rem;font-weight:500;line-height:1.4}
+.cues{list-style:none;margin:0;padding:0}
+.cues li+li{border-top:1px solid var(--border)}
+.cues button{display:flex;width:100%;gap:.75rem;align-items:flex-start;background:none;border:0;color:var(--text);text-align:right;padding:.5rem;border-radius:.5rem}
+.cues button.now{background:var(--surface2)}
+.cues .time{flex-shrink:0;font-family:monospace;font-size:.75rem;color:var(--dim);direction:ltr}
+.cues .ru{display:block;direction:ltr;text-align:left;font-size:.75rem;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.history{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.history button{display:flex;width:100%;justify-content:space-between;gap:.75rem;align-items:center;border-radius:1rem;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:.75rem 1rem;text-align:right}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.pulse{animation:pulse 1.2s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}.progress>div{transition:none}}
+[hidden]{display:none!important}
+label.check{display:inline-flex;align-items:center;gap:.5rem;min-height:2.5rem}
+label.check input{width:1.25rem;height:1.25rem}
+input[type="range"]{width:100%;min-height:2.5rem}
+.mono{font-family:monospace;direction:ltr;unicode-bidi:embed}
+</style>
+</head>
+<body>
+<main>
+  <section aria-label="رابط الفيديو" style="margin-top:0">
+    <div class="row" style="justify-content:space-between">
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x.</p>
+      <button type="button" class="btn" id="themeBtn">نهاري</button>
+    </div>
+    <label for="vkUrl" class="sr-only">رابط فيديو VK</label>
+    <textarea id="vkUrl" rows="2" dir="ltr" placeholder="https://vkvideo.ru/video-123456_789012" style="margin-top:.5rem"></textarea>
+    <p id="inputError" role="alert" class="small" style="color:var(--bad)" hidden></p>
+    <div class="row" style="margin-top:.5rem">
+      <button type="button" class="btn-primary" id="playBtn">▶ شغّل وترجم</button>
+      <button type="button" class="btn" id="pasteBtn">الصق من الحافظة وشغّل</button>
+      <button type="button" class="btn" id="localJumpBtn">عندي ملف الفيديو على الجهاز</button>
+      <a class="btn" id="origLink" href="#" target="_blank" rel="noreferrer" hidden>فتح الأصل على VK ↗</a>
+    </div>
+  </section>
+
+  <section aria-label="ابحث في VK وشغّل هنا">
+    <button type="button" class="btn" id="browseToggle" aria-expanded="true" style="width:100%;justify-content:center;font-weight:700;font-size:1rem;padding:.75rem">إخفاء البحث في VK</button>
+    <div class="card" id="browseBox" style="margin-top:.75rem">
+      <p class="small dim" style="line-height:1.7;margin-top:0">اكتب اسم الفيلم أو الفيديو (بالروسي النتائج أقوى) وهنبحث هنا جوّه الموقع الأول ونعرض النتائج تحت، وتتشغّل بضغطة واحدة بالترجمة العربية. وبعد ما أي فيديو يشتغل، فيديوهات نفس القناة والمرتبطة بيه بتظهر هنا كمان للتصفح من غير ما تخرج.</p>
+      <div class="row">
+        <label for="browseQ" class="sr-only">بحث في فيديوهات VK</label>
+        <input type="search" id="browseQ" maxlength="120" placeholder="اسم فيلم أو فيديو… مثال: Нечто фильм" style="flex:1;min-width:10rem;background:var(--bg)">
+        <button type="button" class="btn-primary" id="browseBtn">ابحث هنا</button>
+      </div>
+      <div class="row" id="chips" style="margin-top:.75rem"></div>
+      <p class="small" id="searchStatus" aria-live="polite" hidden></p>
+      <ul class="related" id="searchResults" style="margin-top:.75rem"></ul>
+      <div class="row" style="margin-top:1rem;border-top:1px solid var(--border);padding-top:.75rem">
+        <button type="button" class="btn-primary" id="pasteBtn2">لقيت فيديو؟ الصق رابطه من الحافظة وشغّله هنا</button>
+        <button type="button" class="btn" id="browseFallbackBtn">ما لقيتش؟ افتح بحث VK نفسه (بديل أخير) ↗</button>
+      </div>
+      <p class="xs dim">ملحوظة صريحة: كتالوج بحث VK الكامل مش متاح للمواقع العامة، فالبحث هنا بيجرّب مسارات عامة وقد لا يجد كل شيء — وقتها البديل الأخير فوق بيفتح بحث VK، وبعدها الصق رابط الفيديو هنا. تسجيل دخولك في VK مش بيتنقل هنا — الترجمة بتشتغل على الفيديوهات العامة بس.</p>
+    </div>
+  </section>
+
+  <section aria-label="المشغّل" id="playerSection" hidden>
+    <h1 id="videoTitle" hidden></h1>
+    <div class="player-wrap" id="playerWrap">
+      <div class="player-shell" id="playerShell">
+        <iframe id="vkFrame" title="مشغّل VK Video" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+        <div class="overlay bottom" id="overlay" hidden><div class="line" id="overlayLine" dir="rtl" lang="ar"></div></div>
+      </div>
+      <div id="miniPlaceholder" hidden style="height:100%;display:flex;align-items:center;justify-content:center;border:1px dashed var(--border);border-radius:1rem" class="small dim">المشغّل مصغّر تحت — الترجمة شغالة فوقه</div>
+    </div>
+    <div class="row small" style="margin-top:.5rem">
+      <span class="xs dim">المشغّل بيقول «الصفحة غير موجودة» أو ما اشتغلش؟</span>
+      <button type="button" class="btn" id="hostBtn">بدّل خادم المشغّل</button>
+      <button type="button" class="btn" id="reloadBtn">إعادة تحميل المشغّل</button>
+    </div>
+    <div class="strip" id="strip" hidden aria-label="الترجمة العربية الآن"></div>
+    <div class="card small" id="syncBox" style="margin-top:.75rem" hidden></div>
+    <div style="margin-top:.75rem" aria-live="polite">
+      <p class="small pulse" id="fetchStatus" hidden style="font-weight:500"></p>
+      <div id="translateStatus" hidden>
+        <p class="small" id="translateText" style="font-weight:500"></p>
+        <div class="progress" role="progressbar" aria-label="تقدم الترجمة" aria-valuemin="0" aria-valuemax="100" id="progressBar"><div id="progressFill" style="width:0%"></div></div>
+      </div>
+      <p class="small" id="readyStatus" hidden style="font-weight:500;color:var(--ok)"></p>
+      <p class="small card" id="errorBox" role="alert" hidden style="color:var(--bad)"></p>
+      <div class="row" style="margin-top:.5rem">
+        <button type="button" class="btn" id="refetchBtn" hidden>أعد جلب الترجمة بمسارات تانية</button>
+      </div>
+      <details class="card small" id="diagBox" hidden style="margin-top:.5rem">
+        <summary style="cursor:pointer;font-weight:700;min-height:2.5rem">تشخيص مسارات الجلب (إيه اللي نجح وإيه اللي اتحجب)</summary>
+        <ul id="diagList" style="margin:.5rem 0 0;padding-inline-start:1.25rem;line-height:1.9"></ul>
+      </details>
+      <p class="small dim" id="noticeBox" hidden></p>
+      <p class="xs dim" id="metaLine"></p>
+    </div>
+    <div class="row" style="margin-top:.75rem" id="controls">
+      <button type="button" class="btn" id="back10" aria-label="رجوع 10 ثوانٍ">⏪ 10ث</button>
+      <button type="button" class="btn" id="togglePlayBtn">▶ تشغيل</button>
+      <button type="button" class="btn" id="fwd10" aria-label="تقديم 10 ثوانٍ">10ث ⏩</button>
+      <button type="button" class="btn" id="subsToggle">إخفاء الترجمة</button>
+      <button type="button" class="btn" id="fullscreenBtn">⛶ ملء الشاشة</button>
+      <button type="button" class="btn" id="pipBtn">🗔 عائم فوق التطبيقات (PiP)</button>
+      <button type="button" class="btn" id="miniBtn">تصغير المشغّل</button>
+      <button type="button" class="btn" id="wakeBtn" aria-pressed="false">إبقاء الشاشة مضيئة</button>
+      <button type="button" class="btn" id="settingsBtn" aria-expanded="false">إعدادات الترجمة</button>
+      <button type="button" class="btn" id="retryBtn" hidden>أعد ترجمة الناقص</button>
+    </div>
+    <div class="card" id="settingsBox" hidden style="margin-top:.75rem">
+      <label class="small" for="fontSize" style="display:block;font-weight:500">حجم الترجمة: <span id="fontSizeVal">20</span></label>
+      <input type="range" id="fontSize" min="14" max="34" step="1" value="20">
+      <label class="small" for="bgOpacity" style="display:block;font-weight:500">خلفية الترجمة: <span id="bgVal">65</span>٪</label>
+      <input type="range" id="bgOpacity" min="0" max="95" step="5" value="65">
+      <div class="row small" style="margin-top:.5rem">
+        <span style="font-weight:500">الموضع:</span>
+        <button type="button" class="btn" id="posBottom" aria-pressed="true">تحت</button>
+        <button type="button" class="btn" id="posTop" aria-pressed="false">فوق</button>
+        <label class="check"><input type="checkbox" id="showRussian"> <span id="showSourceLabel">إظهار النص الأصلي مع العربي</span></label>
+      </div>
+      <div class="row small" style="margin-top:.5rem">
+        <span style="font-weight:500">إزاحة التوقيت: <span class="mono" id="offsetVal">0.0s</span></span>
+        <button type="button" class="btn" id="offsetPlus" aria-label="تقديم الترجمة نصف ثانية">+0.5ث</button>
+        <button type="button" class="btn" id="offsetMinus" aria-label="تأخير الترجمة نصف ثانية">−0.5ث</button>
+        <button type="button" class="btn" id="offsetZero">تصفير</button>
+      </div>
+      <p class="xs dim">اختصارات لوحة المفاتيح: مسافة/K تشغيل، الأسهم ±10ث، F ملء شاشة، M مصغّر، C إخفاء الترجمة، [ ] إزاحة التوقيت.</p>
+    </div>
+    <div class="card small" style="margin-top:.75rem;line-height:1.8">
+      <h2>العائم فوق التطبيقات والتشغيل في الخلفية</h2>
+      <p style="margin:0">زر «عائم فوق التطبيقات (PiP)» بيجرّب نافذة PiP الرسمية اللي المتصفح والنظام يسمحوا بيها: على كمبيوتر Chrome بتطفو فوق النوافذ، وعلى Android قد تظهر أيقونة PiP من مشغّل VK أو من المتصفح نفسه، وعلى iPhone Safari غالبًا بيمنعها لمواقع الويب. الموقع ما يقدرش يفرض نافذة فوق كل التطبيقات زي Messenger — دي صلاحية تطبيق أصلي (PiP/Overlay وخدمة خلفية). اللي بنعمله هنا: PiP الرسمي المتاح، مشغّل مصغّر عائم داخل الصفحة لما تنزل لتحت، تحكم من إشعار/قفل الشاشة (Media Session) حيث يدعمه النظام، ومحاولة إبقاء الصوت شغال عند تصغير المتصفح. قفل الشاشة نفسه قد يوقف فيديو VK حسب النظام.</p>
+    </div>
+    <section aria-label="فيديوهات ذات صلة من VK" id="relatedSection" hidden>
+      <h2 id="relatedTitle">فيديوهات ذات صلة من VK — كمّل تصفح من هنا</h2>
+      <ul class="related" id="relatedList"></ul>
+    </section>
+  </section>
+
+  <section class="card small" id="howBox" style="line-height:1.7">
+    <h2>إزاي يشتغل؟</h2>
+    <ol style="margin:0;padding-inline-start:1.25rem">
+      <li>انسخ رابط أي فيديو من VK Video والصقه فوق.</li>
+      <li>اضغط «شغّل وترجم» — الفيديو هيشتغل هنا، والترجمة الروسية أو الإنجليزية هتتجاب من متصفحك وتترجم أول جمل فورًا.</li>
+      <li>باقي الترجمة بيكمل في الخلفية وانت بتتفرج.</li>
+    </ol>
+    <p class="dim" style="margin-bottom:0">من غير تثبيت أي تطبيق ومن غير أي حساب. الفيديو نفسه بيشتغل من VK مباشرة؛ إحنا بنترجم النص بس.</p>
+  </section>
+
+  <section aria-label="تصدير الترجمة" id="exportSection" hidden>
+    <div class="card">
+      <h2>تنزيل الترجمة</h2>
+      <p class="xs dim">التنزيل هنا للترجمة فقط — الموقع ما بينزّلش ولا بيستخرج فيديو VK نفسه. تقدر تستخدم ملف SRT مع نفس الفيديو في MX Player أو VLC لو عندك ملفه أو رابط بث مباشر مصرح لك بيه.</p>
+      <div class="row small">
+        <button type="button" class="btn" id="exportAr" aria-pressed="true">عربي فقط</button>
+        <button type="button" class="btn" id="exportBi" aria-pressed="false">عربي + الأصلي</button>
+      </div>
+      <div class="row" style="margin-top:.75rem">
+        <button type="button" class="btn" id="dlSrt">⬇ تنزيل SRT</button>
+        <button type="button" class="btn" id="dlVtt">⬇ تنزيل VTT</button>
+        <button type="button" class="btn" id="copyAr">نسخ النص العربي</button>
+      </div>
+      <p class="xs" id="exportWarn" hidden style="color:var(--warn)"></p>
+    </div>
+  </section>
+
+  <section aria-label="تشغيل ملف فيديو محلي" id="local-player" style="scroll-margin-top:1rem">
+    <div class="card small" style="line-height:1.7">
+      <h2>عندي ملف الفيديو على الجهاز — شغّله هنا بالترجمة العربية</h2>
+      <p class="dim" style="margin-top:0">اختر ملف فيديو لديك حق استخدامه من جهازك، وحط رابط VK فوق (أو ارفع ملف/نص ترجمة روسي من البدائل) عشان نجيب الترجمة ونترجمها، وبعدين شغّل الملف هنا: تحكم كامل وسرعات لحد 2x وملء شاشة. الملف مش بيترفع لأي خادم أبدًا.</p>
+      <input type="file" id="localFile" accept="video/*" aria-label="اختيار ملف فيديو محلي" hidden>
+      <button type="button" class="btn" id="localPickBtn">اختيار ملف فيديو من جهازي</button>
+      <div id="localBox" hidden style="margin-top:.75rem">
+        <p class="xs dim ltr" id="localName" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></p>
+        <div class="player-wrap">
+          <div class="player-shell">
+            <video id="localVideo" controls playsinline aria-label="مشغّل الملف المحلي"></video>
+            <div class="overlay bottom" id="localOverlay" hidden><div class="line" id="localOverlayLine" dir="rtl" lang="ar"></div></div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:.5rem" id="localRates"></div>
+        <p class="xs" id="localNoCues" style="color:var(--warn)">لسه مفيش ترجمة محمّلة — الصق رابط VK فوق أو ارفع ملف ترجمة من البدائل، وهتظهر هنا تلقائيًا.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="بدائل جلب الترجمة">
+    <button type="button" class="btn" id="altToggle" aria-expanded="false" style="width:100%;justify-content:center">ما اشتغلتش الترجمة تلقائيًا؟ بدائل يدوية</button>
+    <div class="card small" id="altBox" hidden style="margin-top:.75rem;line-height:1.7">
+      <h2 style="font-size:.95rem">1) ارفع ملف ترجمة روسي (SRT/VTT/TTML)</h2>
+      <input type="file" id="subFile" accept=".srt,.vtt,.ttml,.xml,.txt" aria-label="رفع ملف ترجمة" hidden>
+      <button type="button" class="btn" id="subPickBtn">اختيار ملف ترجمة</button>
+      <h2 style="font-size:.95rem;margin-top:1rem">2) الصق نص الترجمة</h2>
+      <label for="pasteSubs" class="sr-only">لصق نص الترجمة</label>
+      <textarea id="pasteSubs" rows="4" placeholder="الصق محتوى SRT/VTT هنا، أو نتيجة أداة الالتقاط تحت…" style="background:var(--bg)"></textarea>
+      <button type="button" class="btn" id="pasteSubsBtn" style="margin-top:.5rem">ترجم اللي لصقته</button>
+      <h2 style="font-size:.95rem;margin-top:1rem">3) رابط مباشر لملف ترجمة</h2>
+      <label for="directUrl" class="sr-only">رابط ملف ترجمة مباشر</label>
+      <input type="url" id="directUrl" dir="ltr" placeholder="https://…/subtitles.vtt" style="background:var(--bg)">
+      <button type="button" class="btn" id="directBtn" style="margin-top:.5rem">اجلب من الرابط</button>
+      <h2 style="font-size:.95rem;margin-top:1rem">4) أداة التقاط من صفحة VK نفسها (اختياري)</h2>
+      <p class="dim">لو الترجمة ظاهرة في مشغّل VK لكن الموقع ما وصلهاش: انسخ الكود ده واحفظه كعلامة مرجعية في متصفح كمبيوتر، أو الصقه في شريط العنوان وانت على صفحة الفيديو في VK بعد تفعيل CC. هينسخ الجمل، وبعدين الصقها في خانة اللصق فوق. على الهاتف الخطوة دي صعبة في أغلب المتصفحات — البدائل اللي فوق أسهل.</p>
+      <label for="bookmarklet" class="sr-only">كود أداة الالتقاط</label>
+      <textarea id="bookmarklet" readonly rows="3" dir="ltr" style="background:var(--bg);font-size:.75rem"></textarea>
+      <button type="button" class="btn" id="copyBookmarklet" style="margin-top:.5rem">نسخ الكود</button>
+    </div>
+  </section>
+
+  <section aria-label="قائمة الجمل" id="cuesSection" hidden>
+    <button type="button" class="btn" id="cuesToggle" aria-expanded="false" style="width:100%;justify-content:center">عرض الجمل</button>
+    <div class="card" id="cuesBox" hidden style="margin-top:.75rem;padding:.5rem">
+      <ul class="cues" id="cuesList"></ul>
+      <button type="button" class="btn" id="cuesAllBtn" hidden style="width:100%;justify-content:center;margin-top:.5rem">عرض كل الجمل</button>
+    </div>
+  </section>
+
+  <section aria-label="آخر فيديوهات" id="historySection" hidden>
+    <h2>آخر فيديوهات في الجلسة دي</h2>
+    <ul class="history" id="historyList"></ul>
+  </section>
+
+  <footer class="xs dim" style="margin-top:2rem;line-height:1.8">
+    <p>ملحوظات صريحة: الفيديو بيشتغل من VK مباشرة داخل إطار رسمي، والموقع ما بيستضيفش ولا بينزّل الفيديو. النسخة السابقة كانت تجلب الترجمة من خادم؛ النسخة العامة دي بلا خادم، وVK ما بيسمحش للمتصفحات بقراءة بياناته مباشرة (CORS)، فالجلب بيتم من متصفحك عبر مسارات عامة متوازية (واجهة VK برمز مجهول + وسطاء عامون + مسار صفحة الفيديو) مع إعادة محاولة وتشخيص ظاهر فوق. عشان كده الجلب التلقائي قوي لكنه مش مضمون ١٠٠٪ من كل شبكة — لو اتحجب كله، البدائل اليدوية تحت المشغّل بتشتغل دايمًا. بنفضّل الترجمة الروسية اليدوية، ثم الإنجليزية اليدوية، ثم التلقائية، وأي لغة متاحة تترجم للعربية. النص الأصلي بيتبعت لخدمة الترجمة عشان يترجم (إلا لو متصفحك فيه مترجم Chrome على الجهاز).</p>
+  </footer>
+</main>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmtTime(sec){if(!isFinite(sec)||sec<0)sec=0;var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=Math.floor(sec%60);var mm=h>0?String(m).padStart(2,"0"):String(m);return (h>0?h+":":"")+mm+":"+String(s).padStart(2,"0")}
+/* ---------- text encoding: UTF-8 first, mojibake repair ----------
+   VK's API JSON and its VTT subtitle files are UTF-8. Decoding those
+   bytes as windows-1251 turns «Груз» into «Р“СЂСѓР·» — and a naive
+   "most Cyrillic wins" score prefers the mojibake, because every
+   UTF-8 byte becomes its own Cyrillic-looking character. So: strict
+   UTF-8 first, windows-1251 only when UTF-8 is actually invalid
+   (genuine legacy al_video pages), plus repair for text a relay
+   already double-encoded before it reached us. */
+/* encoding:start */
+var _singleByteMaps={};
+function singleByteMap(label){
+  if(_singleByteMaps[label])return _singleByteMaps[label];
+  var map={};
+  try{
+    var dec=new TextDecoder(label);
+    for(var i=0;i<256;i++){
+      var ch=dec.decode(new Uint8Array([i]));
+      if(ch.length===1&&!(ch in map))map[ch]=i;
+    }
+  }catch(e){}
+  _singleByteMaps[label]=map;
+  return map;
+}
+function encodeSingleByte(s,label){
+  var map=singleByteMap(label),bytes=[];
+  for(var i=0;i<s.length;i++){
+    var ch=s[i],code=s.charCodeAt(i);
+    if(code<128)bytes.push(code);
+    else if(ch in map)bytes.push(map[ch]);
+    else return null;
+  }
+  return new Uint8Array(bytes);
+}
+/* Count byte-pair fingerprints of UTF-8 misread as a single-byte
+   encoding: a lead byte (C0-FF) followed by a continuation byte
+   (80-BF), e.g. Р+“ , С+Ђ , Ш+§ (Arabic), Ð+³ / â+€ (latin1). */
+function mojibakeMarkers(s){
+  if(!s)return 0;
+  var map=singleByteMap("windows-1251"),count=0;
+  for(var i=0;i+1<s.length;i++){
+    var a=s[i],b=s[i+1];
+    var ba=(a in map)?map[a]:-1,bb=(b in map)?map[b]:-1;
+    if(ba>=0xC0&&bb>=0x80&&bb<=0xBF)count++;
+    else if((a==="Ð"||a==="Ñ"||a==="Ã"||a==="â")&&b.charCodeAt(0)>=0x80&&b.charCodeAt(0)<=0xBF)count++;
+  }
+  return count;
+}
+function repairMojibake(input){
+  var s=String(input==null?"":input);
+  for(var pass=0;pass<3;pass++){
+    var markers=mojibakeMarkers(s);
+    if(markers===0)break;
+    var best=null;
+    ["windows-1251","windows-1252"].forEach(function(label){
+      var bytes=encodeSingleByte(s,label);
+      if(!bytes)return;
+      var decoded;
+      try{decoded=new TextDecoder("utf-8",{fatal:true}).decode(bytes)}catch(e){return}
+      if(decoded.indexOf("\uFFFD")>=0)return;
+      var candMarkers=mojibakeMarkers(decoded);
+      if(candMarkers>=markers)return;
+      if(markers<2&&!(candMarkers===0&&decoded.length<s.length&&
+        /[\u0400-\u04FF\u0600-\u06FF\u2014\u2013\u201C\u201D\u2018\u2019]/.test(decoded)))return;
+      if(!best||candMarkers<best.markers)best={text:decoded,markers:candMarkers};
+    });
+    if(!best)break;
+    s=best.text;
+  }
+  return s;
+}
+function decodeVkBody(buf){
+  var bytes=new Uint8Array(buf);
+  if(bytes.length>=3&&bytes[0]===0xEF&&bytes[1]===0xBB&&bytes[2]===0xBF)
+    return repairMojibake(new TextDecoder("utf-8").decode(bytes.slice(3)));
+  if(bytes.length>=2&&bytes[0]===0xFF&&bytes[1]===0xFE){
+    try{return repairMojibake(new TextDecoder("utf-16le").decode(bytes))}catch(e){}
+  }
+  if(bytes.length>=2&&bytes[0]===0xFE&&bytes[1]===0xFF){
+    try{return repairMojibake(new TextDecoder("utf-16be").decode(bytes))}catch(e){}
+  }
+  try{
+    /* Strict UTF-8: VK API JSON and VTT/SRT files are UTF-8. A relay
+       that double-encoded the body is fixed by repairMojibake. */
+    return repairMojibake(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+  }catch(e){}
+  /* Not valid UTF-8: either genuine windows-1251 (legacy VK pages)
+     or UTF-8 with a few damaged bytes. Score both properly —
+     penalising mojibake pairs and replacement chars, never just
+     counting Cyrillic (mojibake always has more of it). */
+  var lossy=new TextDecoder("utf-8").decode(bytes);
+  var cp="";
+  try{cp=new TextDecoder("windows-1251").decode(bytes)}catch(e2){}
+  function score(t){
+    if(!t)return -1e9;
+    var letters=(t.match(/[\u0400-\u04FF\u0600-\u06FFA-Za-z]/g)||[]).length;
+    var bad=(t.match(/\uFFFD/g)||[]).length;
+    var ctrl=(t.match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g)||[]).length;
+    return letters-mojibakeMarkers(t)*8-bad*25-ctrl*10;
+  }
+  return repairMojibake(score(lossy)>score(cp)?lossy:cp);
+}
+/* A translation line is only Arabic if it actually contains Arabic.
+   Gibberish produced from a corrupted source (or a dead engine) is
+   rejected so another engine retries, instead of being shown as if
+   it were Arabic. Number/symbol-only cues may pass through. */
+function sanitizeArabic(line,source){
+  if(line==null)return null;
+  var s=repairMojibake(String(line)).trim();
+  if(!s)return null;
+  if(/[\u0600-\u06FF]/.test(s))return s;
+  if(source&&!/[A-Za-z\u0400-\u04FF]{2,}/.test(source))return s;
+  if(!/[A-Za-z\u0400-\u04FF]/.test(s))return s;
+  return null;
+}
+/* encoding:end */
+
+/* ---------- subtitle parsing ---------- */
+function parseTimestamp(raw){var m=String(raw).trim().match(/(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?/);if(!m)return null;return Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0)+Number(((m[4]||"0")+"00").slice(0,3))/1000}
+function cleanText(raw){return repairMojibake(String(raw)).replace(/<[^>]+>/g,"").replace(/\{[^}]+\}/g,"").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g," ").trim()}
+function tidyCues(input){
+  var sorted=input.slice().sort(function(a,b){return a.start-b.start}),out=[];
+  sorted.forEach(function(cue){
+    if(cue.end-cue.start<0.3)return;
+    var prev=out[out.length-1];
+    if(prev&&cue.start-prev.start<4){
+      if(cue.text===prev.text){prev.end=Math.max(prev.end,cue.end);return}
+      if(cue.text.indexOf(prev.text)===0&&prev.text.length>3){prev.text=cue.text;prev.end=Math.max(prev.end,cue.end);return}
+      if(prev.text.indexOf(cue.text)===0&&cue.text.length>3){prev.end=Math.max(prev.end,cue.end);return}
+    }
+    var text=cue.text;
+    if(prev){var maxK=Math.min(prev.text.length,text.length-3);for(var k=maxK;k>=12;k--){if(prev.text.slice(-k)===text.slice(0,k)){text=text.slice(k).replace(/^[\s,،]+/,"").trim();break}}}
+    out.push({start:cue.start,end:cue.end,text:text||cue.text});
+  });
+  for(var i=0;i<out.length-1;i++){var cur=out[i],next=out[i+1];if(cur.end>next.start+0.2)cur.end=next.start+0.2;if(cur.end<=cur.start)cur.end=cur.start+1}
+  return out;
+}
+function parseSubtitles(content){
+  var text=repairMojibake(String(content)).replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n"),cues=[];
+  if(/<tt[\s>]|<p\s[^>]*begin=/i.test(text.slice(0,4000))){
+    var re=/<p\s[^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>([\s\S]*?)<\/p>/gi,m;
+    while((m=re.exec(text))){var s=parseTimestamp(m[1]),e=parseTimestamp(m[2]),t=cleanText(m[3].replace(/<br\s*\/?>/gi," "));if(s!==null&&e!==null&&t)cues.push({start:s,end:e,text:t})}
+    return tidyCues(cues);
+  }
+  text.split(/\n\s*\n/).forEach(function(block){
+    var lines=block.split("\n").filter(function(l){return l.trim()!==""});
+    var ti=-1;for(var i=0;i<lines.length;i++)if(lines[i].indexOf("-->")>=0){ti=i;break}
+    if(ti<0)return;
+    var parts=lines[ti].split("-->"),start=parseTimestamp(parts[0]||""),end=parseTimestamp((parts[1]||"").trim().split(/\s+/)[0]||"");
+    var t=cleanText(lines.slice(ti+1).join(" "));
+    if(start!==null&&end!==null&&end>start&&t)cues.push({start:start,end:end,text:t});
+  });
+  return tidyCues(cues);
+}
+function cueIndexAt(cues,t){
+  var lo=0,hi=cues.length-1,cand=-1;
+  while(lo<=hi){var mid=(lo+hi)>>1;if(cues[mid].start<=t){cand=mid;lo=mid+1}else hi=mid-1}
+  if(cand<0)return -1;return t<=cues[cand].end?cand:-1;
+}
+function cueIndexAtDisplay(cues,t){
+  var exact=cueIndexAt(cues,t);if(exact>=0)return exact;
+  var lo=0,hi=cues.length-1,prev=-1;
+  while(lo<=hi){var mid=(lo+hi)>>1;if(cues[mid].start<=t){prev=mid;lo=mid+1}else hi=mid-1}
+  if(prev>=0&&t-cues[prev].end<=3)return prev;
+  if(cues[prev+1]&&cues[prev+1].start-t<=1)return prev+1;
+  return -1;
+}
+function parseVkInput(raw){
+  var input=String(raw||"").trim();if(!input)return null;
+  var hm=input.match(/[?&]hash=([A-Za-z0-9]+)/),hash=hm?hm[1]:undefined;
+  var ext=input.match(/video_ext\.php\?[^"'\s]*?oid=(-?\d+)[^"'\s]*?id=(\d+)/);
+  if(ext)return{oid:ext[1],id:ext[2],hash:hash};
+  var extRev=input.match(/video_ext\.php\?[^"'\s]*?id=(\d+)[^"'\s]*?oid=(-?\d+)/);
+  if(extRev)return{oid:extRev[2],id:extRev[1],hash:hash};
+  var path=input.match(/(?:video|clip)(-?\d+)_(\d+)/);
+  if(path)return{oid:path[1],id:path[2],hash:hash};
+  var rawId=input.match(/^(-?\d+)_(\d+)$/);
+  if(rawId)return{oid:rawId[1],id:rawId[2]};
+  return null;
+}
+function embedUrl(ref,host){
+  var p=new URLSearchParams({oid:ref.oid,id:ref.id,hd:"2",js_api:"1"});
+  if(ref.hash)p.set("hash",ref.hash);
+  return "https://"+host+"/video_ext.php?"+p.toString();
+}
+function originalUrl(ref){return "https://vkvideo.ru/video"+ref.oid+"_"+ref.id}
+function hashText(s){var h1=5381,h2=52711;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);h1=((h1<<5)+h1+c)>>>0;h2=(((h2<<5)+h2)^c)>>>0}return h1.toString(36)+"-"+h2.toString(36)+"-"+s.length}
+
+/* ---------- state (session only, nothing stored) ---------- */
+var S={
+  ref:null,title:"",duration:0,isAuto:false,cues:[],arabic:[],stage:"idle",
+  progress:{done:0,total:0},firstMs:null,engine:"",currentTime:0,playing:false,
+  jsApiOk:false,embedHost:"vkvideo.ru",playerNonce:0,playerLoaded:false,related:[],
+  fetchMs:null,apiEvents:{count:0,last:""},failedCount:0,session:0,startStamp:0,
+  manual:{on:false,playing:false,base:0,stamp:0,rate:1},mini:false,showAllCues:false,
+  exportKind:"ar",history:[],cache:{},triedHosts:{},localRate:1,
+  sourceLang:"ru",diag:[],anonToken:"",ownerId:"",image:"",relatedKind:"",
+  autoMini:true,miniByUser:false,wakeLock:null,searchResults:[]
+};
+function sourceName(lang){
+  return lang==="ru"?"الروسية":lang==="en"?"الإنجليزية":lang==="ar"?"العربية":("بلغة "+(lang||"غير معروفة"));
+}
+function diag(route,ok,msg){
+  S.diag.push({route:route,ok:!!ok,msg:msg||""});
+  var box=$("diagBox");if(!box)return;
+  box.hidden=S.diag.length===0;
+  $("diagList").innerHTML=S.diag.map(function(d){
+    return "<li>"+(d.ok?"✅":"⛔")+" <b>"+esc(d.route)+"</b>"+(d.msg?" — "+esc(d.msg):"")+"</li>";
+  }).join("");
+}
+var settings={fontSize:20,bg:65,position:"bottom",showRussian:false,showSubs:true,offset:0,theme:"dark"};
+var player=null,elapsedTimer=null,clockTimer=null;
+
+function setNotice(msg){var b=$("noticeBox");b.hidden=!msg;b.textContent=msg||""}
+function setError(msg){var b=$("errorBox");b.hidden=!msg;b.textContent=msg||""}
+function setInputError(msg){var b=$("inputError");b.hidden=!msg;b.textContent=msg||""}
+function showAlt(){ $("altBox").hidden=false; $("altToggle").setAttribute("aria-expanded","true"); $("altToggle").textContent="إخفاء البدائل"; }
+
+/* ---------- fetching subtitles from the visitor's browser ----------
+   There is no server behind this page, so the public VK video data is
+   requested straight from the visitor's own connection. Several public
+   routes are raced; the first answer that actually carries a subtitle
+   track wins. If every route is blocked, the manual alternatives below
+   the player still work. */
+function fetchT(url,init,ms){
+  var ctrl=("AbortController" in window)?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ctrl.abort()},ms):null;
+  var opts={};for(var k in init)opts[k]=init[k];
+  if(ctrl)opts.signal=ctrl.signal;
+  return fetch(url,opts).then(function(r){if(timer)clearTimeout(timer);return r},function(e){if(timer)clearTimeout(timer);throw e});
+}
+var DESKTOP_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+/* Public GET relays. VK sends no CORS headers, so a browser cannot read
+   vk.com / api.vk.com directly; these relays add them. They are raced in
+   parallel and the first answer that validates wins. None of them sees
+   anything but the public video id and VK's own anonymous token. */
+var GET_PROXIES=[
+  {name:"وسيط corsproxy.site",wrap:function(u){return "https://corsproxy.site/?url="+encodeURIComponent(u)}},
+  {name:"وسيط corsproxy.link",wrap:function(u){return "https://corsproxy.link/?url="+encodeURIComponent(u)}},
+  {name:"وسيط allorigins",wrap:function(u){return "https://api.allorigins.win/raw?url="+encodeURIComponent(u)}},
+  {name:"وسيط codetabs",wrap:function(u){return "https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u)}},
+  {name:"وسيط cors.eu.org",wrap:function(u){return "https://cors.eu.org/"+u}},
+  {name:"وسيط cors.lol",wrap:function(u){return "https://api.cors.lol/?url="+encodeURIComponent(u)}},
+  {name:"وسيط corsfix",wrap:function(u){return "https://proxy.corsfix.com/?"+u}},
+  {name:"وسيط corsproxy.io",wrap:function(u){return "https://corsproxy.io/?url="+encodeURIComponent(u)}}
+];
+function proxyUrls(target){return GET_PROXIES.map(function(p){return p.wrap(target)})}
+/* Race tasks [{name,delay,run}] — first result passing validate() wins.
+   Every outcome is recorded in the diagnostics panel. */
+function raceValid(tasks,validate,totalMs,label){
+  return new Promise(function(resolve,reject){
+    var settled=0,done=false,errors=[];
+    var timer=setTimeout(function(){
+      if(!done){done=true;reject(new Error(label+": انتهت المهلة"))}
+    },totalMs);
+    function fail(name,msg){
+      errors.push(name+": "+msg);
+      if(!done&&++settled>=tasks.length){
+        done=true;clearTimeout(timer);
+        reject(new Error(label+" — "+errors.join("؛ ")));
+      }
+    }
+    tasks.forEach(function(t){
+      setTimeout(function(){
+        if(done)return;
+        var p;
+        try{p=t.run()}catch(e){fail(t.name,String(e&&e.message||e));return}
+        Promise.resolve(p).then(function(v){
+          if(done)return;
+          var verdict;
+          try{verdict=validate(v)}catch(e){verdict=false}
+          if(verdict){
+            done=true;clearTimeout(timer);
+            diag(label+" ← "+t.name,true,"نجح");
+            resolve(v);
+          }else fail(t.name,"رد غير صالح");
+        },function(e){if(!done)fail(t.name,String(e&&e.message||e).slice(0,80))});
+      },t.delay||0);
+    });
+  });
+}
+function getText(url,ms){
+  return fetchT(url,{},ms||16000).then(function(r){
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return r.arrayBuffer();
+  }).then(decodeVkBody);
+}
+function getViaProxies(url,validate,totalMs,label){
+  var tasks=GET_PROXIES.map(function(p,i){
+    return {name:p.name,delay:i*250,run:function(){return getText(p.wrap(url),16000)}};
+  });
+  tasks.unshift({name:"مباشرة من VK",delay:0,run:function(){return getText(url,10000)}});
+  return raceValid(tasks,validate,totalMs||26000,label);
+}
+/* --- Route A: VK's own anonymous web token + api.vk.com video.get ---
+   The embed page carries an anonymous token; video.get with it returns
+   the subtitle tracks (Russian, English, auto, ...) for public videos.
+   Verified end-to-end on the user's links. */
+function fetchAnonToken(oid,id,force){
+  if(S.anonToken&&!force)return Promise.resolve(S.anonToken);
+  var hosts=["vk.com","vkvideo.ru"];
+  var tasks=[];
+  hosts.forEach(function(host,hi){
+    var url="https://"+host+"/video_ext.php?oid="+oid+"&id="+id+"&hd=2";
+    GET_PROXIES.slice(0,4).forEach(function(p,i){
+      tasks.push({name:p.name+" ("+host+")",delay:hi*400+i*250,
+        run:function(){return getText(p.wrap(url),16000)}});
+    });
+  });
+  return raceValid(tasks,function(body){
+    return body&&/"access_token"\s*:\s*"anonym\./.test(body);
+  },24000,"جلب رمز VK المجهول").then(function(body){
+    var m=body.match(/"access_token"\s*:\s*"(anonym\.[^"]+)"/);
+    if(!m)throw new Error("الرمز غير موجود في صفحة المشغّل");
+    S.anonToken=m[1];
+    return S.anonToken;
+  });
+}
+function apiVideoGet(params,oid,id,forceToken){
+  return fetchAnonToken(oid,id,forceToken).then(function(token){
+    var q=new URLSearchParams(params);
+    q.set("v","5.293");q.set("access_token",token);
+    var url="https://api.vk.com/method/video.get?"+q.toString();
+    return getViaProxies(url,function(body){
+      if(!body)return false;
+      try{var d=JSON.parse(body);return !!(d.response&&Array.isArray(d.response.items))}catch(e){return false}
+    },26000,"بيانات الفيديو من واجهة VK").then(function(body){
+      return JSON.parse(body).response;
+    });
+  }).catch(function(err){
+    if(!forceToken){
+      diag("واجهة VK",false,"أعيد المحاولة برمز جديد");
+      S.anonToken="";
+      return apiVideoGet(params,oid,id,true);
+    }
+    throw err;
+  });
+}
+function sortSubs(subs){
+  var withUrl=(subs||[]).filter(function(s){return s&&s.url&&/^https:\/\//.test(s.url)});
+  function score(s){
+    var lang=(s.lang||"").toLowerCase();
+    var base=lang==="ru"?0:lang==="en"?1:lang.indexOf("ru")===0?2:lang.indexOf("en")===0?3:4;
+    return base+(s.is_auto?10:0)+(s.is_default?0:0.5);
+  }
+  return withUrl.slice().sort(function(a,b){return score(a)-score(b)});
+}
+function fetchSubtitleFile(url){
+  var tasks=[{name:"مباشرة من خادم الترجمة",delay:0,run:function(){return getText(url,15000)}}];
+  GET_PROXIES.forEach(function(p,i){
+    tasks.push({name:p.name,delay:400+i*300,run:function(){return getText(p.wrap(url),16000)}});
+  });
+  return raceValid(tasks,function(t){
+    return t&&(t.indexOf("-->")>=0||t.indexOf("begin=")>=0);
+  },26000,"تنزيل ملف الترجمة");
+}
+function cuesFromTracks(tracks){
+  /* Try tracks in preference order; a track whose file fails or parses
+     empty falls through to the next language instead of giving up. */
+  var i=0;
+  function next(){
+    if(i>=tracks.length)return Promise.reject(new Error("كل مسارات الترجمة فشل تنزيلها"));
+    var track=tracks[i++];
+    diag("مسار ترجمة "+sourceName(track.lang)+(track.is_auto?" (تلقائية)":""),true,"بجرّبه");
+    return fetchSubtitleFile(track.url).then(function(content){
+      var cues=parseSubtitles(content);
+      if(!cues.length)throw new Error("ملف بلا جمل مقروءة");
+      return {cues:cues,lang:(track.lang||"ru").toLowerCase(),isAuto:!!track.is_auto};
+    }).catch(function(err){
+      diag("مسار "+sourceName(track.lang),false,String(err&&err.message||err).slice(0,90));
+      return next();
+    });
+  }
+  return next();
+}
+function routeApi(oid,id){
+  return apiVideoGet({videos:oid+"_"+id},oid,id,false).then(function(resp){
+    var item=resp.items&&resp.items[0];
+    if(!item)throw new Error("الفيديو غير ظاهر في بيانات VK العامة (خاص أو محذوف؟)");
+    var tracks=sortSubs(item.subtitles||[]);
+    var image="";
+    if(Array.isArray(item.image)&&item.image.length){
+      var sorted=item.image.slice().sort(function(a,b){return (a.width||0)-(b.width||0)});
+      var pick=sorted.filter(function(im){return (im.width||0)>=320})[0]||sorted[sorted.length-1];
+      image=(pick&&pick.url)||"";
+    }
+    var base={title:decodeEntities(item.title||""),duration:item.duration||0,ownerId:String(item.owner_id||oid),
+      image:image,related:[],cues:[],isAuto:false,lang:"ru",error:""};
+    if(!tracks.length){
+      base.error="بيانات VK العامة بتقول إن الفيديو ده مالوش مسار ترجمة (لا روسي ولا إنجليزي ولا تلقائي). جرّب تفعيل CC في المشغّل، أو البدائل تحت المشغّل.";
+      return base;
+    }
+    diag("مسارات الترجمة المتاحة",true,tracks.map(function(t){
+      return sourceName(t.lang)+(t.is_auto?" تلقائية":"");
+    }).join("، "));
+    return cuesFromTracks(tracks).then(function(got){
+      base.cues=got.cues;base.lang=got.lang;base.isAuto=got.isAuto;
+      return base;
+    });
+  });
+}
+/* --- Route B: al_video.php page data (the old server route) ---
+   Needs a Referer and a desktop UA or VK answers "Unknown error" /
+   strips subtitles for mobile UAs — header-override relays can set
+   those; plain relays usually cannot, which is why this is route B. */
+function extractSubs(body){
+  var re=/"subs"\s*:\s*\[/g,m;
+  while((m=re.exec(body))){
+    var start=body.indexOf("[",m.index),depth=0,inStr=false,esc=false;
+    for(var i=start;i<Math.min(body.length,start+20000);i++){
+      var ch=body[i];
+      if(inStr){if(esc)esc=false;else if(ch==="\\")esc=true;else if(ch==='"')inStr=false;continue}
+      if(ch==='"')inStr=true;else if(ch==="[")depth++;else if(ch==="]"){depth--;
+        if(depth===0){
+          try{var parsed=JSON.parse(body.slice(start,i+1));if(Array.isArray(parsed)&&parsed.some(function(s){return s&&s.url}))return parsed}catch(e){}
+          break;
+        }}
+    }
+  }
+  return [];
+}
+function decodeEntities(raw){
+  var s=repairMojibake(String(raw));
+  for(var pass=0;pass<2;pass++){
+    s=s.replace(/&#(\d+);/g,function(_,n){var c=Number(n);return c>0&&c<0x110000?String.fromCodePoint(c):""})
+       .replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&nbsp;/g," ");
+  }
+  return repairMojibake(s).replace(/\s+/g," ").trim();
+}
+function parseRelated(body,selfOid,selfId){
+  var html=body;
+  try{var parsed=JSON.parse(body);var parts=parsed.payload&&parsed.payload[1];
+    if(Array.isArray(parts))html=parts.filter(function(p){return typeof p==="string"}).join("\n")}catch(e){}
+  var out=[],seen={};
+  html.split("mv_recom_item").slice(1,40).forEach(function(chunk){
+    if(out.length>=12)return;
+    var idM=chunk.match(/data-id="(-?\d+)_(\d+)"/);if(!idM)return;
+    var key=idM[1]+"_"+idM[2];
+    if(seen[key]||(idM[1]===selfOid&&idM[2]===selfId))return;
+    var img=chunk.match(/<img[^>]+src="([^"]+)"/);
+    var alt=chunk.match(/<img[^>]+alt="([^"]*)"/);
+    var titleA=chunk.match(/VideoRecomsItem__title"[^>]*>(?:<[^>]+>)*([^<]{2,200})/);
+    var dur=chunk.match(/VideoRecomsItem__duration">([^<]+)</);
+    var title=decodeEntities((titleA&&titleA[1])||(alt&&alt[1])||"");
+    if(!title)return;
+    seen[key]=1;
+    out.push({oid:idM[1],id:idM[2],title:title,duration:dur?dur[1].trim():"",
+      thumb:img?decodeEntities(img[1]):""});
+  });
+  return out;
+}
+function routeAlVideo(oid,id){
+  var body=new URLSearchParams({act:"show",al:"1",video:oid+"_"+id}).toString();
+  var override=JSON.stringify({Referer:"https://vk.com/video"+oid+"_"+id,
+    "User-Agent":DESKTOP_UA,"Accept-Language":"ru-RU,ru;q=0.9,en;q=0.5"});
+  var tasks=[];
+  ["vk.com","vkvideo.ru","vk.ru"].forEach(function(host,hi){
+    var target="https://"+host+"/al_video.php";
+    var init={method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",
+      "X-Requested-With":"XMLHttpRequest"},body:body};
+    tasks.push({name:"corsfix بترويسات سطح مكتب ("+host+")",delay:hi*500,run:function(){
+      var h={};for(var k in init.headers)h[k]=init.headers[k];
+      h["x-corsfix-headers"]=override;
+      return fetchT("https://proxy.corsfix.com/?"+target,
+        {method:"POST",headers:h,body:body},18000)
+        .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.arrayBuffer()})
+        .then(decodeVkBody);
+    }});
+    tasks.push({name:"وسيط workers بترويسات ("+host+")",delay:300+hi*500,run:function(){
+      var h={};for(var k in init.headers)h[k]=init.headers[k];
+      h["x-cors-headers"]=override;
+      return fetchT("https://proxy.cors-proxy-ff5.workers.dev/?"+target,
+        {method:"POST",headers:h,body:body},18000)
+        .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.arrayBuffer()})
+        .then(decodeVkBody);
+    }});
+    GET_PROXIES.slice(0,2).forEach(function(p,i){
+      tasks.push({name:p.name+" POST ("+host+")",delay:600+hi*500+i*400,run:function(){
+        return fetchT(p.wrap(target),init,18000)
+          .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.arrayBuffer()})
+          .then(decodeVkBody);
+      }});
+    });
+  });
+  return raceValid(tasks,function(b){
+    return b&&b.indexOf('"subs"')>=0;
+  },30000,"مسار صفحة الفيديو al_video").then(function(b){
+    var title="",tm=b.match(/"payload":\[\d+,\["((?:[^"\\]|\\.)*)"/);
+    if(tm){try{title=JSON.parse('"'+tm[1]+'"')}catch(e){title=tm[1]}}
+    var dm=b.match(/"duration":(\d{1,7})[,"}]/);
+    var base={title:decodeEntities(title),duration:dm?Number(dm[1]):0,ownerId:oid,image:"",
+      related:parseRelated(b,oid,id),cues:[],isAuto:false,lang:"ru",error:""};
+    var tracks=sortSubs(extractSubs(b));
+    if(!tracks.length)throw new Error("صفحة الفيديو بلا مسارات ترجمة");
+    return cuesFromTracks(tracks).then(function(got){
+      base.cues=got.cues;base.lang=got.lang;base.isAuto=got.isAuto;
+      return base;
+    });
+  });
+}
+function fetchVkSubtitles(oid,id){
+  /* Both routes run in parallel; first with real cues wins. A route that
+     answers "no subtitles exist" is kept as fallback information, and
+     related videos from either route are merged in by the caller. */
+  var errors=[];
+  return new Promise(function(resolve,reject){
+    var settled=0,done=false,noSubs=null;
+    function settle(result,err){
+      if(done)return;
+      if(result&&result.cues&&result.cues.length){done=true;resolve(result);return}
+      if(result&&result.error)noSubs=result;
+      if(err)errors.push(String(err&&err.message||err));
+      if(++settled>=2){
+        done=true;
+        if(noSubs)resolve(noSubs);
+        else reject(new Error(errors.join(" | ")||"كل المسارات فشلت"));
+      }
+    }
+    routeApi(oid,id).then(function(r){settle(r)},function(e){
+      diag("مسار واجهة VK",false,String(e&&e.message||e).slice(0,140));settle(null,e);
+    });
+    routeAlVideo(oid,id).then(function(r){settle(r)},function(e){
+      diag("مسار صفحة الفيديو",false,String(e&&e.message||e).slice(0,140));settle(null,e);
+    });
+  });
+}
+function fetchOwnerRelated(ownerId,selfOid,selfId){
+  if(!ownerId)return Promise.resolve([]);
+  return apiVideoGet({owner_id:ownerId,count:"14"},selfOid,selfId,false).then(function(resp){
+    return (resp.items||[]).filter(function(it){
+      return !(String(it.owner_id)===selfOid&&String(it.id)===selfId);
+    }).slice(0,12).map(function(it){
+      var thumb="";
+      if(Array.isArray(it.image)&&it.image.length){
+        var sorted=it.image.slice().sort(function(a,b){return (a.width||0)-(b.width||0)});
+        var pick=sorted.filter(function(im){return (im.width||0)>=320})[0]||sorted[sorted.length-1];
+        thumb=(pick&&pick.url)||"";
+      }
+      return {oid:String(it.owner_id),id:String(it.id),title:decodeEntities(it.title||""),
+        duration:it.duration?fmtTime(it.duration):"",thumb:thumb};
+    });
+  }).catch(function(){return []});
+}
+/* ---------- translation in the visitor's browser ---------- */
+function translateCues(list,session){
+  var src=(S.sourceLang||"ru").toLowerCase();
+  var googleSrc=/^[a-z]{2,3}(-[a-z]{2,4})?$/.test(src)?src:"auto";
+  function cacheKey(text){return src+":"+hashText(text)}
+  var out=list.map(function(c){return sanitizeArabic(S.cache[cacheKey(c.text)],c.text)});
+  var done=out.filter(Boolean).length;
+  S.arabic=out.slice();S.progress={done:done,total:list.length};
+  if(done>0&&S.firstMs===null)S.firstMs=Date.now()-S.startStamp;
+  renderStatus();renderOverlay();
+  var remaining=list.map(function(c,i){return i}).filter(function(i){return !out[i]})
+    .sort(function(a,b){return Math.abs(list[a].start-S.currentTime)-Math.abs(list[b].start-S.currentTime)});
+  if(!remaining.length){S.stage="ready";S.engine="من ذاكرة الجلسة (مترجمة قبل كده)";renderStatus();return Promise.resolve()}
+  S.stage="translating";renderStatus();
+  function applyBatch(idxs,lines){
+    var added=0;
+    idxs.forEach(function(idx,k){var line=list[idx]?sanitizeArabic(lines[k],list[idx].text):null;if(line&&list[idx]){out[idx]=line;S.cache[cacheKey(list[idx].text)]=line;added++}});
+    done+=added;
+    if(session!==S.session)return;
+    S.arabic=out.slice();S.progress={done:done,total:list.length};
+    if(S.firstMs===null&&added>0)S.firstMs=Date.now()-S.startStamp;
+    renderStatus();renderOverlay();renderCues();
+  }
+  var engineLabel="";
+  function noteEngine(label){if(!engineLabel&&session===S.session){engineLabel=label;S.engine=label;renderStatus()}}
+  var dead={googleUntil:0,mymemory:false,libre:false};
+  var chromeTranslator=null;
+  var chromeReady=Promise.resolve();
+  try{
+    if(window.Translator&&window.Translator.availability){
+      chromeReady=window.Translator.availability({sourceLanguage:src,targetLanguage:"ar"}).then(function(avail){
+        if(avail==="available"||avail==="downloadable"||avail==="downloading"){
+          var creating=window.Translator.create({sourceLanguage:src,targetLanguage:"ar"})
+            .then(function(t){chromeTranslator=t}).catch(function(){});
+          if(avail==="available")return Promise.race([creating,new Promise(function(r){setTimeout(r,2500)})]);
+        }
+      }).catch(function(){});
+    }
+  }catch(e){}
+  function googleBatch(lines){
+    if(Date.now()<dead.googleUntil)return Promise.resolve(null);
+    return fetchT("https://translate.googleapis.com/translate_a/single?client=gtx&sl="+googleSrc+"&tl=ar&dt=t",
+      {method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({q:lines.join("\n")}).toString()},12000)
+    .then(function(res){
+      if(res.status===429||res.status===403){dead.googleUntil=Date.now()+120000;return null}
+      if(!res.ok)return null;
+      return res.json().then(function(data){
+        var segs=(Array.isArray(data)&&Array.isArray(data[0]))?data[0]:null;
+        if(!segs)return null;
+        var joined=segs.map(function(seg){return(Array.isArray(seg)&&typeof seg[0]==="string")?seg[0]:""}).join("");
+        var parts=joined.split("\n").map(function(x){return x.trim()});
+        if(parts.length!==lines.length)return "mismatch";
+        var cleaned=parts.map(function(x,k){return sanitizeArabic(x,lines[k])});
+        if(!cleaned.some(Boolean))return null;
+        noteEngine("ترجمة Google من متصفحك مباشرة من "+sourceName(src)+" للعربية (النص الأصلي بيروح لخدمة الترجمة بس)");
+        return cleaned;
+      });
+    }).catch(function(){return null});
+  }
+  function myMemoryLine(line){
+    if(dead.mymemory)return Promise.resolve(null);
+    return fetchT("https://api.mymemory.translated.net/get?q="+encodeURIComponent(line)+"&langpair="+encodeURIComponent(src+"|ar"),{},9000)
+    .then(function(res){
+      if(!res.ok){dead.mymemory=true;return null}
+      return res.json().then(function(data){
+        var t=((data.responseData&&data.responseData.translatedText)||"").trim();
+        if(Number(data.responseStatus)!==200||!t||/MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID/i.test(t)){dead.mymemory=true;return null}
+        var clean=sanitizeArabic(t,line);
+        if(clean)noteEngine("ترجمة MyMemory من متصفحك (بديل)");
+        return clean;
+      });
+    }).catch(function(){return null});
+  }
+  function libreBatch(lines){
+    if(dead.libre)return Promise.resolve(null);
+    return fetchT("https://libretranslate.com/translate",
+      {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({q:lines,source:src,target:"ar",format:"text"})},9000)
+    .then(function(res){
+      if(!res.ok){dead.libre=true;return null}
+      return res.json().then(function(data){
+        var t=data.translatedText;
+        if(Array.isArray(t)&&t.length===lines.length){noteEngine("ترجمة LibreTranslate من متصفحك (بديل)");return t.map(function(x,k){return sanitizeArabic(x,lines[k])})}
+        if(typeof t==="string"&&lines.length===1)return[sanitizeArabic(t,lines[0])];
+        return null;
+      });
+    }).catch(function(){dead.libre=true;return null});
+  }
+  function translateIdxs(idxs){
+    var lines=idxs.map(function(i){return list[i].text});
+    var chain=Promise.resolve();
+    if(chromeTranslator){
+      chain=chain.then(function(){
+        var results=[];
+        var seq=Promise.resolve();
+        lines.forEach(function(line){
+          seq=seq.then(function(){
+            return chromeTranslator.translate(line).then(function(r){results.push(sanitizeArabic(r,line))},function(){results.push(null)});
+          });
+        });
+        return seq.then(function(){
+          if(results.some(Boolean)){
+            noteEngine("مترجم Chrome على الجهاز (من غير إنترنت ولا حدود)");
+            applyBatch(idxs,results);
+            var missing=idxs.filter(function(_,k){return !results[k]});
+            if(missing.length&&missing.length<idxs.length){chromeTranslator=null;return translateIdxs(missing)}
+            return "done";
+          }
+          chromeTranslator=null;return null;
+        });
+      });
+    }
+    return chain.then(function(prev){
+      if(prev==="done")return;
+      return googleBatch(lines).then(function(g){
+        if(g==="mismatch"&&idxs.length>1){
+          var half=Math.ceil(idxs.length/2);
+          return translateIdxs(idxs.slice(0,half)).then(function(){return translateIdxs(idxs.slice(half))});
+        }
+        if(Array.isArray(g)&&g.some(Boolean)){
+          applyBatch(idxs,g);
+          var missing=idxs.filter(function(_,k){return !g[k]});
+          if(missing.length&&missing.length<idxs.length)return translateIdxs(missing);
+          return;
+        }
+        return libreBatch(lines).then(function(lb){
+          if(lb&&lb.some(Boolean)){applyBatch(idxs,lb);return}
+          var results=lines.map(function(){return null}),cur=0;
+          function mmWorker(){
+            if(cur>=lines.length||dead.mymemory)return Promise.resolve();
+            var k=cur++;
+            return myMemoryLine(lines[k]).then(function(r){results[k]=r;return mmWorker()});
+          }
+          return Promise.all([mmWorker(),mmWorker(),mmWorker()]).then(function(){applyBatch(idxs,results)});
+        });
+      });
+    });
+  }
+  return chromeReady.then(function(){
+    if(session!==S.session)return;
+    var firstWave=remaining.slice(0,12),rest=remaining.slice(12),chunks=[];
+    for(var i=0;i<firstWave.length;i+=4)chunks.push(firstWave.slice(i,i+4));
+    return Promise.all(chunks.map(translateIdxs)).then(function(){
+      if(session!==S.session)return;
+      var batches=[];for(var j=0;j<rest.length;j+=20)batches.push(rest.slice(j,j+20));
+      var cursor=0;
+      function worker(){
+        if(cursor>=batches.length||session!==S.session)return Promise.resolve();
+        return translateIdxs(batches[cursor++]).then(worker);
+      }
+      return Promise.all([worker(),worker(),worker()]);
+    });
+  }).then(function(){
+    if(session!==S.session)return;
+    var failed=out.filter(function(x){return !x}).length;
+    S.failedCount=failed;S.stage="ready";renderStatus();renderOverlay();renderCues();
+    if(failed>0)setNotice("خلصت الترجمة، لكن "+failed+" جملة ما اترجمتش (هتظهر بالنص الأصلي) — غالبًا خدمات الترجمة العامة وصلت لحدّها المؤقت من شبكتك. اضغط «أعد ترجمة الناقص» بعد شوية، أو جرّب من Chrome عشان الترجمة تبقى على الجهاز من غير حدود.");
+  });
+}
+function detectLang(list){
+  var sample=list.slice(0,40).map(function(c){return c.text}).join(" ");
+  var cyr=(sample.match(/[\u0400-\u04FF]/g)||[]).length;
+  var ar=(sample.match(/[\u0600-\u06FF]/g)||[]).length;
+  var lat=(sample.match(/[A-Za-z]/g)||[]).length;
+  if(ar>cyr&&ar>lat)return "ar";
+  return cyr>=lat?"ru":"en";
+}
+function startWithCues(list,session){
+  list=list.map(function(c){return {start:c.start,end:c.end,text:repairMojibake(c.text)}});
+  S.cues=list;S.arabic=list.map(function(){return null});S.failedCount=0;S.firstMs=null;
+  if(S.sourceLang==="ar"){
+    S.arabic=list.map(function(c){return c.text});
+    S.progress={done:list.length,total:list.length};S.stage="ready";S.engine="الترجمة أصلًا بالعربية";
+  }
+  $("exportSection").hidden=false;$("cuesSection").hidden=false;
+  var ln=$("localNoCues");if(ln)ln.hidden=true;
+  renderCues();renderOverlay();renderStatus();
+  if(S.sourceLang!=="ar")translateCues(list,session);
+}
+
+/* ---------- rendering ---------- */
+function currentIdx(){return cueIndexAtDisplay(S.cues,S.currentTime+settings.offset)}
+function renderStatus(){
+  var pct=S.progress.total>0?Math.round(S.progress.done/S.progress.total*100):0;
+  $("fetchStatus").hidden=S.stage!=="fetching";
+  if(S.stage==="fetching")$("fetchStatus").textContent="بجيب الترجمة (روسي/إنجليزي/أي لغة متاحة) من VK عبر مسارات متوازية… ("+Math.floor((Date.now()-S.startStamp)/1000)+" ث)";
+  $("translateStatus").hidden=S.stage!=="translating";
+  if(S.stage==="translating"){
+    $("translateText").textContent="بترجم "+S.progress.done+"/"+S.progress.total+" جملة ("+pct+"٪)"+(S.firstMs!==null?" — أول ترجمة ظهرت بعد "+(S.firstMs/1000).toFixed(1)+" ث":"");
+    $("progressFill").style.width=pct+"%";$("progressBar").setAttribute("aria-valuenow",pct);
+  }
+  $("readyStatus").hidden=!(S.stage==="ready"&&S.cues.length>0);
+  if(S.stage==="ready"&&S.cues.length>0)
+    $("readyStatus").textContent="✅ الترجمة جاهزة ومتزامنة ("+S.progress.done+"/"+S.progress.total+")"+(S.firstMs!==null?" — أول جملة عربية ظهرت بعد "+(S.firstMs/1000).toFixed(1)+" ث":"");
+  $("retryBtn").hidden=!(S.failedCount>0&&S.stage==="ready");
+  if(S.failedCount>0)$("retryBtn").textContent="أعد ترجمة الناقص ("+S.failedCount+")";
+  var meta="الوقت: "+fmtTime(S.currentTime)+(S.duration>0?" / "+fmtTime(S.duration):"")+" • "+
+    (S.jsApiOk?"المزامنة من وقت الفيديو الفعلي — شغالة مع 2x (السرعة نفسها من إعدادات مشغّل VK).":"ساعة الترجمة التلقائية شغالة — ظبطها من شريط المزامنة لو العربية مش ماشية مع الكلام.")+
+    (S.engine?" • "+S.engine:"")+(S.cues.length?" • المصدر: "+sourceName(S.sourceLang)+(S.isAuto?" التلقائية من VK فقد يكون فيها أخطاء.":"."):"");
+  $("metaLine").textContent=S.ref?meta:"";
+  var warn=$("exportWarn");
+  if(S.cues.length&&S.progress.total>0&&S.progress.done<S.progress.total){
+    warn.hidden=false;warn.textContent="الترجمة لسه جزئية ("+S.progress.done+"/"+S.progress.total+") — الملف هيشمل النص الأصلي مكان الجمل اللي ما اترجمتش بعد.";
+  }else warn.hidden=true;
+  $("refetchBtn").hidden=!(S.ref&&S.stage==="error");
+  var sig=[!!S.ref,S.cues.length>0,S.jsApiOk,S.manual.playing,S.manual.rate].join("|");
+  if(sig!==renderStatus._syncSig){renderStatus._syncSig=sig;renderSyncBox()}
+}
+var pipWinRef=null;
+function renderOverlay(){
+  var idx=currentIdx();
+  var ru=idx>=0?repairMojibake(S.cues[idx].text):null;
+  var ar=idx>=0?sanitizeArabic(S.arabic[idx],ru):null;
+  var ov=$("overlay")||(pipWinRef?pipWinRef.document.getElementById("overlay"):null);
+  var line=ov?ov.querySelector(".line"):null;
+  if(!ov||!line){var stripOnly=$("strip");if(stripOnly)stripOnly.hidden=true;return}
+  ov.className="overlay "+settings.position;
+  if(settings.showSubs&&S.ref&&(ar||ru)){
+    ov.hidden=false;
+    line.style.fontSize=(S.mini?Math.max(14,settings.fontSize-4):settings.fontSize)+"px";
+    line.style.backgroundColor="rgba(0,0,0,"+(settings.bg/100)+")";
+    line.setAttribute("dir",ar?"rtl":"ltr");
+    line.setAttribute("lang",ar?"ar":(S.sourceLang||"ru"));
+    line.innerHTML=ar?esc(ar)+(settings.showRussian&&ru?'<div class="ru">'+esc(ru)+"</div>":"")
+                     :'<span dir="ltr" style="font-weight:500;opacity:.9">'+esc(ru)+"</span>";
+  }else ov.hidden=true;
+  var strip=$("strip");
+  if(S.cues.length>0&&settings.showSubs&&S.ref){
+    strip.hidden=false;
+    if(ar)strip.innerHTML='<p class="ar" dir="rtl" lang="ar">'+esc(ar)+"</p>";
+    else if(ru)strip.innerHTML='<p class="ar" dir="ltr" style="font-size:1rem;font-weight:500">'+esc(ru)+'</p><span class="sub">(العربية بتتجهز…)</span>';
+    else{
+      var next=-1;for(var i=0;i<S.cues.length;i++)if(S.cues[i].start>S.currentTime+settings.offset){next=i;break}
+      if(next>=0)strip.innerHTML='<p class="ar" dir="rtl" lang="ar" style="font-size:1rem">'+esc(sanitizeArabic(S.arabic[next],S.cues[next].text)||"…")+'</p><span class="sub">الجملة الجاية عند <span class="mono">'+fmtTime(S.cues[next].start)+"</span></span>";
+      else strip.innerHTML='<p class="ar" style="font-size:.875rem;color:rgba(255,255,255,.7)">الترجمة جاهزة — شغّل الفيديو وهتظهر هنا وفوقه.</p>';
+    }
+  }else strip.hidden=true;
+  /* local file overlay */
+  var lv=$("localVideo"),lov=$("localOverlay");
+  if(lv&&!$("localBox").hidden){
+    var li=cueIndexAt(S.cues,lv.currentTime+settings.offset);
+    var lru=li>=0?repairMojibake(S.cues[li].text):null;
+    var lar=li>=0?sanitizeArabic(S.arabic[li],lru):null;
+    lov.className="overlay "+settings.position;
+    if(settings.showSubs&&(lar||lru)){
+      lov.hidden=false;
+      var ll=$("localOverlayLine");
+      ll.style.fontSize=settings.fontSize+"px";
+      ll.style.backgroundColor="rgba(0,0,0,"+(settings.bg/100)+")";
+      ll.setAttribute("dir",lar?"rtl":"ltr");
+      ll.setAttribute("lang",lar?"ar":(S.sourceLang||"ru"));
+      ll.innerHTML=lar?esc(lar):'<span dir="ltr" style="font-weight:500;opacity:.9">'+esc(lru)+"</span>";
+    }else lov.hidden=true;
+  }
+}
+function renderSyncBox(){
+  var box=$("syncBox");
+  if(!S.ref||!S.cues.length){box.hidden=true;return}
+  box.hidden=false;
+  if(S.jsApiOk){
+    box.innerHTML='<p style="margin:0;font-weight:500;color:var(--ok)">✅ المزامنة من وقت مشغّل VK مباشرة — شغالة مع الإيقاف والسرعة 2x.</p>'+
+      '<p class="xs dim">الترجمة الأصلية اللي جوه مشغّل VK: اقفلها من زر CC في المشغّل نفسه عشان ما تزاحمش العربية.</p>';
+    return;
+  }
+  var rates=[1,1.25,1.5,2].map(function(r){
+    return '<button type="button" class="btn" data-rate="'+r+'" aria-pressed="'+(S.manual.rate===r)+'" aria-label="سرعة ساعة الترجمة '+r+'">'+r+'x</button>';
+  }).join("");
+  box.innerHTML=
+    '<p style="margin:0;font-weight:500">ساعة الترجمة شغالة تلقائيًا من لحظة التشغيل'+(S.manual.playing?"":" (واقفة دلوقتي)")+' — لو العربية مش ماشية مع الكلام، ظبطها من هنا:</p>'+
+    '<div class="row" style="margin-top:.5rem">'+
+      '<button type="button" class="btn" id="clockToggle">'+(S.manual.playing?"⏸ وقّف الساعة مع الفيديو":"▶ شغّل الساعة مع الفيديو")+"</button>"+
+      '<button type="button" class="btn" id="clockRestart">الفيديو بدأ دلوقتي من الأول</button>'+
+    "</div>"+
+    '<div class="row" style="margin-top:.5rem"><span class="xs dim">العربية متقدمة عن الكلام:</span>'+
+      '<button type="button" class="btn" data-nudge="-5" aria-label="تأخير الترجمة 5 ثوانٍ">−5ث</button>'+
+      '<button type="button" class="btn" data-nudge="-1" aria-label="تأخير الترجمة ثانية">−1ث</button>'+
+      '<span class="xs dim">متأخرة:</span>'+
+      '<button type="button" class="btn" data-nudge="1" aria-label="تقديم الترجمة ثانية">+1ث</button>'+
+      '<button type="button" class="btn" data-nudge="5" aria-label="تقديم الترجمة 5 ثوانٍ">+5ث</button>'+
+    "</div>"+
+    '<div class="row" style="margin-top:.5rem"><span class="xs dim">سرعة الفيديو في VK (خليها زي اللي اخترتها هناك):</span>'+rates+"</div>"+
+    '<p class="xs dim">الترجمة الأصلية اللي جوه مشغّل VK: اقفلها من زر CC في المشغّل نفسه عشان ما تزاحمش العربية — العربية محطوطة فوقها أصلًا.</p>';
+  $("clockToggle").onclick=function(){togglePlay()};
+  $("clockRestart").onclick=function(){
+    S.manual={on:true,playing:true,base:0,stamp:Date.now(),rate:S.manual.rate};
+    S.currentTime=0;S.playing=true;syncPlayBtn();renderOverlay();renderStatus();
+  };
+  box.querySelectorAll("[data-nudge]").forEach(function(b){b.onclick=function(){nudgeSync(Number(b.getAttribute("data-nudge")))}});
+  box.querySelectorAll("[data-rate]").forEach(function(b){b.onclick=function(){
+    S.manual.base=S.currentTime;S.manual.stamp=Date.now();S.manual.rate=Number(b.getAttribute("data-rate"));renderSyncBox();
+  }});
+}
+function videoCard(r,i,attr){
+  var thumb=r.thumb?'<img src="'+esc(r.thumb)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">':"▶";
+  return '<li><button type="button" '+attr+'="'+i+'" aria-label="تشغيل وترجمة: '+esc(r.title)+'">'+
+    '<span class="thumb">'+thumb+(r.duration?'<span class="dur">'+esc(r.duration)+"</span>":"")+"</span>"+
+    '<span class="t">'+esc(r.title)+"</span></button></li>";
+}
+function renderRelated(){
+  var sec=$("relatedSection");
+  if(!S.related.length){sec.hidden=true;return}
+  sec.hidden=false;
+  $("relatedTitle").textContent=S.relatedKind==="owner"
+    ?"فيديوهات تانية من نفس القناة — كمّل تصفح من هنا"
+    :"فيديوهات ذات صلة من VK — كمّل تصفح من هنا";
+  $("relatedList").innerHTML=S.related.map(function(r,i){return videoCard(r,i,"data-rel")}).join("");
+  $("relatedList").querySelectorAll("[data-rel]").forEach(function(b){
+    b.onclick=function(){
+      var r=S.related[Number(b.getAttribute("data-rel"))];
+      $("vkUrl").value=originalUrl(r);
+      loadVideo({oid:r.oid,id:r.id},r.title);
+      window.scrollTo({top:0,behavior:"smooth"});
+    };
+  });
+}
+function renderCues(){
+  var btn=$("cuesToggle");
+  btn.textContent=($("cuesBox").hidden?"عرض الجمل":"إخفاء الجمل")+" ("+S.cues.length+") — اضغط أي جملة للقفز ليها";
+  if($("cuesBox").hidden)return;
+  var idx=Math.max(0,currentIdx()),from=S.showAllCues?0:Math.max(0,idx-15);
+  var slice=S.cues.slice(from,S.showAllCues?800:from+45);
+  $("cuesList").innerHTML=slice.map(function(c,k){
+    var i=from+k;
+    return '<li><button type="button" data-cue="'+i+'" class="'+(i===currentIdx()?"now":"")+'" aria-label="القفز إلى '+fmtTime(c.start)+'">'+
+      '<span class="time">'+fmtTime(c.start)+"</span>"+
+      '<span style="min-width:0"><span class="small" style="font-weight:500;display:block">'+
+        (sanitizeArabic(S.arabic[i],c.text)?esc(sanitizeArabic(S.arabic[i],c.text)):'<span class="dim">…لسه بتترجم</span>')+"</span>"+
+        '<span class="ru">'+esc(repairMojibake(c.text))+"</span></span></button></li>";
+  }).join("");
+  $("cuesList").querySelectorAll("[data-cue]").forEach(function(b){
+    b.onclick=function(){seekTo(S.cues[Number(b.getAttribute("data-cue"))].start)};
+  });
+  $("cuesAllBtn").hidden=S.showAllCues||S.cues.length<=45;
+}
+function renderHistory(){
+  $("historySection").hidden=!S.history.length;
+  $("historyList").innerHTML=S.history.map(function(h,i){
+    return '<li><button type="button" data-hist="'+i+'"><span class="small" style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(h.title)+"</span>"+
+      (h.pos>15?'<span class="xs dim" style="flex-shrink:0">وقفت عند <span class="mono">'+fmtTime(h.pos)+"</span></span>":"")+"</button></li>";
+  }).join("");
+  $("historyList").querySelectorAll("[data-hist]").forEach(function(b){
+    b.onclick=function(){
+      var h=S.history[Number(b.getAttribute("data-hist"))];
+      $("vkUrl").value=originalUrl(h);
+      loadVideo({oid:h.oid,id:h.id,hash:h.hash},h.title);
+      window.scrollTo({top:0,behavior:"smooth"});
+    };
+  });
+}
+function saveHistory(ref,title,pos){
+  S.history=[{oid:ref.oid,id:ref.id,hash:ref.hash,title:title||("فيديو "+ref.oid+"_"+ref.id),pos:pos||0}]
+    .concat(S.history.filter(function(h){return !(h.oid===ref.oid&&h.id===ref.id)})).slice(0,12);
+  renderHistory();
+}
+
+/* ---------- player control + sync clock ---------- */
+function syncPlayBtn(){$("togglePlayBtn").textContent=S.playing?"⏸ إيقاف":"▶ تشغيل"}
+function setTime(t){
+  S.currentTime=Math.max(0,t);
+  renderOverlay();
+  if(S.stage==="fetching"||S.stage==="translating")renderStatus();
+  else{var m=$("metaLine");if(S.ref)renderStatus()}
+}
+function startClock(){
+  if(clockTimer)clearInterval(clockTimer);
+  clockTimer=setInterval(function(){
+    if(S.jsApiOk){
+      if(player&&player.getCurrentTime){try{var t=player.getCurrentTime();if(typeof t==="number"&&isFinite(t))setTime(t)}catch(e){}}
+      return;
+    }
+    if(S.manual.on&&S.manual.playing){
+      setTime(S.manual.base+(Date.now()-S.manual.stamp)/1000*S.manual.rate);
+    }
+  },250);
+}
+function seekTo(t){
+  t=Math.max(0,t);
+  if(player&&player.seek){try{player.seek(t)}catch(e){}}
+  S.manual.base=t;S.manual.stamp=Date.now();
+  setTime(t);
+}
+function togglePlay(){
+  if(S.jsApiOk&&player){
+    try{if(S.playing)player.pause();else player.play()}catch(e){}
+  }
+  S.playing=!S.playing;
+  S.manual.on=true;S.manual.playing=S.playing;S.manual.base=S.currentTime;S.manual.stamp=Date.now();
+  syncPlayBtn();renderSyncBox();updateMediaSession();
+}
+function nudgeSync(delta){
+  S.manual.on=true;S.manual.base=Math.max(0,S.currentTime+delta);S.manual.stamp=Date.now();
+  setTime(S.manual.base);renderSyncBox();
+}
+function initVkApi(){
+  var iframe=$("vkFrame");
+  function tryInit(){
+    if(!window.VK||!window.VK.VideoPlayer||player)return;
+    try{
+      player=window.VK.VideoPlayer(iframe);
+      player.on("timeupdate",function(){
+        try{var t=player.getCurrentTime();if(typeof t==="number"&&isFinite(t)){S.jsApiOk=true;setTime(t);renderSyncBox()}}catch(e){}
+      });
+      player.on("started",function(){S.playing=true;S.jsApiOk=true;syncPlayBtn();renderSyncBox()});
+      player.on("paused",function(){S.playing=false;syncPlayBtn()});
+      player.on("seeked",function(){try{var t=player.getCurrentTime();if(typeof t==="number")setTime(t)}catch(e){}});
+      player.on("ended",function(){S.playing=false;syncPlayBtn()});
+    }catch(e){player=null}
+  }
+  if(window.VK&&window.VK.VideoPlayer){tryInit();return}
+  if(!document.querySelector('script[src="https://vk.com/js/api/videoplayer.js"]')){
+    var s=document.createElement("script");
+    s.src="https://vk.com/js/api/videoplayer.js";
+    s.onload=tryInit;
+    document.head.appendChild(s);
+  }else{
+    var n=0,iv=setInterval(function(){tryInit();if(player||++n>20)clearInterval(iv)},500);
+  }
+  [800,2000,4000].forEach(function(ms){setTimeout(tryInit,ms)});
+}
+window.addEventListener("message",function(e){
+  var host="";try{host=new URL(e.origin).hostname}catch(err){return}
+  if(!/(^|\.)vk\.com$|(^|\.)vkvideo\.ru$/.test(host))return;
+  var data=e.data;
+  if(typeof data==="string"){try{data=JSON.parse(data)}catch(err){}}
+  if(!data||typeof data!=="object")return;
+  var name=data.method||data.event||data.type||"";
+  S.apiEvents.count++;if(name)S.apiEvents.last=String(name);
+  var t=(typeof data.time==="number")?data.time:(typeof data.currentTime==="number"?data.currentTime:null);
+  if(t!==null&&isFinite(t)){S.jsApiOk=true;setTime(t);renderSyncBox()}
+  if(/started|play/i.test(String(name))){S.playing=true;syncPlayBtn()}
+  if(/paused|ended/i.test(String(name))){S.playing=false;syncPlayBtn()}
+});
+
+/* ---------- load a video ---------- */
+function loadVideo(ref,knownTitle){
+  var session=++S.session;
+  S.triedHosts={};S.playerLoaded=false;player=null;
+  S.ref=ref;S.title=decodeEntities(knownTitle||"");S.cues=[];S.arabic=[];S.related=[];S.duration=0;S.isAuto=false;
+  S.jsApiOk=false;S.apiEvents={count:0,last:""};S.fetchMs=null;S.firstMs=null;S.engine="";S.failedCount=0;
+  S.diag=[];$("diagBox").hidden=true;$("diagList").innerHTML="";
+  S.sourceLang="ru";S.ownerId="";S.image="";S.relatedKind="";S.miniByUser=false;
+  /* Every new video starts with Arabic visible at the bottom of the
+     frame, above VK's controls — the user can still move/hide it. */
+  settings.position="bottom";settings.showSubs=true;
+  $("posBottom").setAttribute("aria-pressed","true");
+  $("posTop").setAttribute("aria-pressed","false");
+  $("subsToggle").textContent="إخفاء الترجمة";
+  setError("");setNotice("");
+  $("browseBox").hidden=true;$("browseToggle").setAttribute("aria-expanded","false");$("browseToggle").textContent="ابحث في VK وشغّل هنا";
+  $("playerSection").hidden=false;$("howBox").hidden=true;
+  $("exportSection").hidden=true;$("cuesSection").hidden=true;$("cuesBox").hidden=true;
+  var t=$("videoTitle");t.hidden=!S.title;t.textContent=S.title;
+  var ol=$("origLink");ol.hidden=false;ol.href=originalUrl(ref);
+  $("hostBtn").textContent="بدّل خادم المشغّل (دلوقتي: "+(S.embedHost==="vkvideo.ru"?"VK Video":"VK.com")+")";
+  var frame=$("vkFrame");
+  frame.src=embedUrl(ref,S.embedHost);
+  setMini(false);
+  /* auto sync clock starts immediately; VK JS API takes over if it answers */
+  S.currentTime=0;S.playing=true;syncPlayBtn();
+  S.manual={on:true,playing:true,base:0,stamp:Date.now(),rate:1};
+  S.stage="fetching";S.startStamp=Date.now();
+  renderStatus();renderOverlay();renderRelated();startClock();
+  if(elapsedTimer)clearInterval(elapsedTimer);
+  elapsedTimer=setInterval(function(){if(S.stage==="fetching")renderStatus()},500);
+  setTimeout(function(){initVkApi()},600);
+  /* if the iframe never loads, switch host once automatically */
+  setTimeout(function(){
+    if(session!==S.session||S.playerLoaded)return;
+    var other=S.embedHost==="vkvideo.ru"?"vk.com":"vkvideo.ru";
+    if(S.triedHosts[other])return;
+    S.triedHosts[S.embedHost]=1;
+    setNotice("المشغّل ما حمّلش على "+S.embedHost+"، فبدّلت تلقائيًا لخادم "+other+".");
+    switchHost(other);
+  },15000);
+  fetchVkSubtitles(ref.oid,ref.id).then(function(res){
+    if(session!==S.session)return;
+    S.fetchMs=Date.now()-S.startStamp;
+    S.related=res.related||[];S.relatedKind=S.related.length?"related":"";renderRelated();
+    if(res.title){S.title=decodeEntities(res.title);var tt=$("videoTitle");tt.hidden=false;tt.textContent=S.title}
+    S.duration=res.duration||0;S.isAuto=!!res.isAuto;
+    S.sourceLang=res.lang||"ru";S.ownerId=res.ownerId||"";S.image=res.image||"";
+    $("showSourceLabel").textContent="إظهار "+sourceName(S.sourceLang)+" مع العربي";
+    updateMediaSession();
+    if(!S.related.length&&S.ownerId){
+      fetchOwnerRelated(S.ownerId,ref.oid,ref.id).then(function(list){
+        if(session!==S.session||!list.length)return;
+        S.related=list;S.relatedKind="owner";renderRelated();
+      });
+    }
+    saveHistory(ref,S.title,0);
+    if(!res.cues||!res.cues.length){
+      S.stage="error";setError(res.error||"ما لقتش ترجمة للفيديو ده.");showAlt();renderStatus();return;
+    }
+    setNotice("لقيت "+res.cues.length+" جملة "+sourceName(S.sourceLang)+(res.isAuto?" التلقائية من VK":"")+" — بترجمها للعربية، الأقرب لموضعك الأول.");
+    startWithCues(res.cues,session);
+  }).catch(function(err){
+    if(session!==S.session)return;
+    S.stage="error";
+    setError("كل مسارات جلب الترجمة اتحجبت من متصفحك/شبكتك دلوقتي (VK ما بيسمحش بالقراءة المباشرة CORS، والوسطاء العامون قد يتعطلوا أو يُحجبوا). الفيديو نفسه شغال فوق — اضغط «أعد جلب الترجمة بمسارات تانية»، أو افتح «تشخيص مسارات الجلب» لتشوف سبب كل مسار، أو استخدم البدائل تحت المشغّل: رفع ملف ترجمة أو لصقه. التفاصيل: "+String(err&&err.message||err).slice(0,220));
+    showAlt();renderStatus();
+  });
+}
+function switchHost(host){
+  S.embedHost=host;S.jsApiOk=false;S.playerLoaded=false;player=null;
+  S.triedHosts[host]=1;
+  if(S.ref)$("vkFrame").src=embedUrl(S.ref,host);
+  $("hostBtn").textContent="بدّل خادم المشغّل (دلوقتي: "+(host==="vkvideo.ru"?"VK Video":"VK.com")+")";
+  S.manual.on=true;S.manual.playing=true;S.manual.base=S.currentTime;S.manual.stamp=Date.now();
+  setTimeout(initVkApi,600);
+}
+function setMini(on){
+  S.mini=on;
+  var shell=$("playerShell");
+  if(shell)shell.className="player-shell"+(on?" mini":"");
+  $("miniPlaceholder").hidden=!on;
+  $("miniBtn").textContent=on?"تكبير المشغّل":"تصغير المشغّل";
+  renderOverlay();
+}
+function useExternalCues(list,label){
+  if(!list.length){setError("ما لقتش جمل ترجمة بتوقيتات في اللي دخلته.");return}
+  var session=++S.session;
+  S.sourceLang=detectLang(list);S.isAuto=false;
+  $("showSourceLabel").textContent="إظهار "+sourceName(S.sourceLang)+" مع العربي";
+  setError("");S.stage="translating";S.startStamp=Date.now();S.firstMs=null;
+  if(!S.ref){$("playerSection").hidden=false;$("howBox").hidden=true}
+  setNotice(label+": "+list.length+" جملة — بترجم الأقرب لموضعك الأول.");
+  startWithCues(list,session);
+  renderStatus();
+}
+function copyText(text,okMsg){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){setNotice(okMsg)},function(){setNotice("المتصفح منع النسخ التلقائي. حدّد النص وانسخه يدويًا.")});
+  }else setNotice("المتصفح منع النسخ التلقائي. حدّد النص وانسخه يدويًا.");
+}
+function pasteFromClipboard(){
+  if(!navigator.clipboard||!navigator.clipboard.readText){setInputError("المتصفح منع قراءة الحافظة. الصق الرابط يدويًا (اضغط مطولًا ثم لصق).");return}
+  navigator.clipboard.readText().then(function(text){
+    if(text){
+      $("vkUrl").value=text;
+      var parsed=parseVkInput(text);
+      if(parsed){setInputError("");loadVideo(parsed);return}
+    }
+    setInputError("اللي في الحافظة مش رابط VK واضح. الصقه يدويًا في الخانة.");
+  }).catch(function(){setInputError("المتصفح منع قراءة الحافظة. الصق الرابط يدويًا (اضغط مطولًا ثم لصق).")});
+}
+function parseSearchResults(body){
+  var text=body;
+  try{text=decodeURIComponent(body)}catch(e){}
+  var out=[],seen={};
+  var itemRe=/<item>([\s\S]*?)<\/item>/g,m;
+  while((m=itemRe.exec(text))&&out.length<18){
+    var chunk=m[1];
+    var idM=chunk.match(/video(-?\d+)_(\d+)/);if(!idM)continue;
+    var key=idM[1]+"_"+idM[2];if(seen[key])continue;
+    var tM=chunk.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/);
+    seen[key]=1;
+    out.push({oid:idM[1],id:idM[2],title:decodeEntities(tM?tM[1]:"فيديو VK"),duration:"",thumb:""});
+  }
+  if(out.length)return out;
+  var linkRe=/video(-?\d+)_(\d+)[^<]{0,40}<\/a>/g;
+  while((m=linkRe.exec(text))&&out.length<18){
+    var k2=m[1]+"_"+m[2];if(seen[k2])continue;seen[k2]=1;
+    out.push({oid:m[1],id:m[2],title:"فيديو VK "+k2,duration:"",thumb:""});
+  }
+  return out;
+}
+function searchInSite(q){
+  q=String(q||"").trim();
+  var asLink=parseVkInput(q);
+  if(asLink){$("vkUrl").value=q;loadVideo(asLink);return}
+  if(!q){$("searchStatus").hidden=false;$("searchStatus").textContent="اكتب اسم فيلم أو فيديو الأول.";return}
+  var status=$("searchStatus");
+  status.hidden=false;status.className="small pulse";
+  status.textContent="ببحث هنا جوّه الموقع عن «"+q+"»…";
+  $("searchResults").innerHTML="";
+  var queries=[
+    "https://www.bing.com/search?format=rss&count=30&q="+encodeURIComponent("vkvideo.ru/video "+q),
+    "https://html.duckduckgo.com/html/?q="+encodeURIComponent("site:vkvideo.ru "+q),
+    "https://lite.duckduckgo.com/lite/?q="+encodeURIComponent("vkvideo "+q)
+  ];
+  var tasks=[];
+  queries.forEach(function(url,qi){
+    GET_PROXIES.slice(0,3).forEach(function(p,i){
+      tasks.push({name:p.name,delay:qi*600+i*300,run:function(){return getText(p.wrap(url),15000)}});
+    });
+  });
+  raceValid(tasks,function(body){return parseSearchResults(body||"").length>0},
+    24000,"البحث داخل الموقع").then(function(body){
+    var results=parseSearchResults(body);
+    S.searchResults=results;
+    status.className="small";
+    status.textContent="لقيت "+results.length+" نتيجة — اضغط أي واحدة وهتشتغل هنا بالترجمة العربية:";
+    $("searchResults").innerHTML=results.map(function(r,i){return videoCard(r,i,"data-search")}).join("");
+    $("searchResults").querySelectorAll("[data-search]").forEach(function(b){
+      b.onclick=function(){
+        var r=S.searchResults[Number(b.getAttribute("data-search"))];
+        $("vkUrl").value=originalUrl(r);
+        loadVideo({oid:r.oid,id:r.id},r.title);
+        window.scrollTo({top:0,behavior:"smooth"});
+      };
+    });
+  }).catch(function(){
+    status.className="small";
+    status.textContent="البحث الداخلي ما لقاش نتائج المرة دي (كتالوج بحث VK الكامل مش متاح للمواقع العامة). جرّب كلمات روسية أبسط، أو الصق رابط فيديو مباشرة، أو استخدم البديل الأخير تحت لفتح بحث VK نفسه ثم انسخ رابط الفيديو والصقه هنا.";
+  });
+}
+function openVkSearch(q){
+  q=String(q||"").trim();
+  var asLink=parseVkInput(q);
+  if(asLink){$("vkUrl").value=q;loadVideo(asLink);return}
+  var url=q?"https://vkvideo.ru/search?query="+encodeURIComponent(q):"https://vkvideo.ru/";
+  window.open(url,"_blank","noopener");
+  setNotice("فتحت بحث VK Video في تبويب جديد كبديل أخير. اختر الفيديو، انسخ رابطه، وارجع الصقه هنا.");
+}
+
+/* ---------- export ---------- */
+function tsSrt(sec){var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=Math.floor(sec%60),ms=Math.round((sec-Math.floor(sec))*1000);
+  function p(n,w){return String(n).padStart(w||2,"0")}return p(h)+":"+p(m)+":"+p(s)+","+p(ms,3)}
+function exportText(format){
+  var lines=S.cues.map(function(c,i){
+    var src=repairMojibake(c.text);
+    var ar=sanitizeArabic(S.arabic[i],src);
+    if(S.exportKind==="bi"&&ar)return ar+"\n"+src;
+    return ar||src;
+  });
+  if(format==="srt")return S.cues.map(function(c,i){return (i+1)+"\n"+tsSrt(c.start)+" --> "+tsSrt(c.end)+"\n"+lines[i]+"\n"}).join("\n");
+  return "WEBVTT\n\n"+S.cues.map(function(c,i){return tsSrt(c.start).replace(",",".")+" --> "+tsSrt(c.end).replace(",",".")+"\n"+lines[i]+"\n"}).join("\n");
+}
+function downloadExport(format){
+  var partial=S.progress.total>0&&S.progress.done<S.progress.total;
+  var blob=new Blob([exportText(format)],{type:"text/plain;charset=utf-8"});
+  var url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="vk-arabic"+(S.exportKind==="bi"?"-bilingual":"")+"."+format;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},2000);
+  setNotice(partial?"نزّلت الترجمة "+format.toUpperCase()+" لكنها لسه جزئية ("+S.progress.done+"/"+S.progress.total+") — الجمل الناقصة بالنص الأصلي."
+                   :"نزّلت الترجمة العربية "+format.toUpperCase()+" كاملة.");
+}
+
+/* ---------- PiP / Media Session / background best-effort ---------- */
+function updateMediaSession(){
+  try{
+    if(!("mediaSession" in navigator))return;
+    navigator.mediaSession.metadata=new MediaMetadata({
+      title:S.title||"VK بالعربية",
+      artist:"VK Video — ترجمة عربية",
+      album:"VK بالعربية",
+      artwork:S.image?[{src:S.image,sizes:"512x512",type:"image/jpeg"}]:[]
+    });
+    navigator.mediaSession.playbackState=S.playing?"playing":"paused";
+    navigator.mediaSession.setActionHandler("play",function(){if(!S.playing)togglePlay()});
+    navigator.mediaSession.setActionHandler("pause",function(){if(S.playing)togglePlay()});
+    navigator.mediaSession.setActionHandler("seekbackward",function(){seekTo(S.currentTime-10)});
+    navigator.mediaSession.setActionHandler("seekforward",function(){seekTo(S.currentTime+10)});
+    try{navigator.mediaSession.setActionHandler("seekto",function(d){
+      if(d&&typeof d.seekTime==="number")seekTo(d.seekTime);
+    })}catch(e){}
+  }catch(e){}
+}
+function requestPip(){
+  var lv=$("localVideo");
+  if(lv&&!$("localBox").hidden&&lv.readyState>0&&lv.requestPictureInPicture){
+    lv.requestPictureInPicture().then(function(){
+      setNotice("الفيديو المحلي بقى عائم فوق التطبيقات (PiP رسمي من النظام).");
+    }).catch(function(){
+      setNotice("النظام/المتصفح منع PiP للملف المحلي هنا. جرّب من Chrome على Android أو Safari على iPhone من عناصر تحكم الفيديو نفسه.");
+    });
+    return;
+  }
+  if(!S.ref){setNotice("شغّل فيديو الأول، وبعدين اضغط زر العائم.");return}
+  /* Desktop Chrome: Document PiP floats the whole player (with Arabic
+     overlay) above other windows/apps. */
+  if(window.documentPictureInPicture&&window.documentPictureInPicture.requestWindow){
+    var shell=$("playerShell"),wrap=$("playerWrap");
+    window.documentPictureInPicture.requestWindow({width:560,height:340}).then(function(pipWin){
+      var style=pipWin.document.createElement("style");
+      style.textContent="body{margin:0;background:#000}.player-shell{position:absolute;inset:0;overflow:hidden}"+
+        ".player-shell iframe{width:100%;height:100%;border:0}"+
+        ".overlay{pointer-events:none;position:absolute;inset-inline:0;z-index:30;display:flex;justify-content:center;padding:0 .75rem}"+
+        ".overlay.bottom{top:auto;bottom:max(3.6rem,12.5%)}.overlay.top{bottom:auto;top:4%}"+
+        ".overlay .line{max-width:94%;border-radius:.5rem;padding:.375rem .75rem;text-align:center;font-weight:700;line-height:1.35;color:#fff;font-family:sans-serif}";
+      pipWin.document.head.appendChild(style);
+      shell.className="player-shell";
+      pipWinRef=pipWin;
+      pipWin.document.body.appendChild(shell);
+      setNotice("المشغّل بقى عائم فوق النوافذ والتطبيقات مع الترجمة العربية. اقفل نافذة PiP عشان يرجع هنا.");
+      pipWin.addEventListener("pagehide",function(){
+        pipWinRef=null;
+        wrap.insertBefore(shell,$("miniPlaceholder"));
+        setMini(false);
+      });
+    }).catch(function(){
+      setNotice("المتصفح منع نافذة PiP هنا. على Android جرّب أيقونة PiP في مشغّل VK أو تصغير المتصفح أثناء التشغيل؛ وعلى iPhone Safari غالبًا بيمنع PiP لمواقع الويب — التجربة الكاملة زي Messenger تحتاج تطبيقًا أصليًا.");
+      setMini(true);
+    });
+    return;
+  }
+  /* Mobile / Safari: no web API can float a cross-origin iframe over
+     other apps. Best effort: in-page mini player + honest guidance. */
+  setMini(true);
+  var ua=navigator.userAgent||"";
+  if(/iPhone|iPad|iPod/i.test(ua)){
+    setNotice("فعّلت المشغّل المصغّر العائم داخل الصفحة. على iPhone، Safari ما بيسمحش لموقع ويب يطفو فوق التطبيقات أو يكمل صوتًا بعد قفل الشاشة لفيديو داخل إطار VK — جرّب زر PiP/ملء الشاشة داخل مشغّل VK نفسه إن ظهر، والتجربة الكاملة زي Messenger تحتاج تطبيقًا أصليًا بصلاحيات PiP وخدمة خلفية.");
+  }else if(/Android/i.test(ua)){
+    setNotice("فعّلت المشغّل المصغّر العائم داخل الصفحة. على Android: شغّل الفيديو ثم صغّر المتصفح/ارجع للرئيسية — بعض المتصفحات (Chrome) بتعرض PiP تلقائيًا لفيديو VK، أو اضغط أيقونة PiP في مشغّل VK نفسه. الموقع ما يقدرش يفرض نافذة فوق كل التطبيقات زي Messenger؛ دي صلاحية تطبيق أصلي.");
+  }else{
+    setNotice("فعّلت المشغّل المصغّر العائم داخل الصفحة. متصفحك ما بيدعمش Document PiP — جرّب Chrome على الكمبيوتر للعائم فوق النوافذ.");
+  }
+  updateMediaSession();
+}
+function toggleWakeLock(){
+  var btn=$("wakeBtn");
+  if(S.wakeLock){
+    try{S.wakeLock.release()}catch(e){}
+    S.wakeLock=null;btn.setAttribute("aria-pressed","false");
+    setNotice("أوقفت إبقاء الشاشة مضيئة.");
+    return;
+  }
+  if(!navigator.wakeLock||!navigator.wakeLock.request){
+    setNotice("المتصفح ده ما بيدعمش إبقاء الشاشة مضيئة من الويب (iPhone Safari خصوصًا).");
+    return;
+  }
+  navigator.wakeLock.request("screen").then(function(lock){
+    S.wakeLock=lock;btn.setAttribute("aria-pressed","true");
+    lock.addEventListener("release",function(){
+      S.wakeLock=null;btn.setAttribute("aria-pressed","false");
+    });
+    setNotice("الشاشة هتفضل مضيئة طول ما الصفحة ظاهرة. قفل الشاشة يدويًا قد يوقف فيديو VK حسب النظام.");
+  }).catch(function(){
+    setNotice("النظام منع إبقاء الشاشة مضيئة دلوقتي.");
+  });
+}
+
+/* ---------- wiring ---------- */
+var BOOKMARKLET="javascript:(function(){var out={vkSubs:[],urls:[]};document.querySelectorAll('track').forEach(function(t){if(t.src)out.urls.push(t.src)});document.querySelectorAll('video').forEach(function(v){for(var i=0;i<v.textTracks.length;i++){var tr=v.textTracks[i];try{tr.mode='hidden';if(tr.cues)for(var j=0;j<tr.cues.length;j++){var c=tr.cues[j];out.vkSubs.push({start:c.startTime,end:c.endTime,text:c.text})}}catch(e){}}});var s=JSON.stringify(out);var box=document.createElement('div');box.style.cssText='position:fixed;inset:10% 5%;z-index:999999;background:#fff;color:#000;padding:16px;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5);font-family:sans-serif';var ta=document.createElement('textarea');ta.value=s;ta.style.cssText='width:100%;height:70%';var msg=document.createElement('p');msg.textContent='انسخ النص ده والصقه في موقع VK بالعربية في خانة اللصق. عدد الجمل: '+out.vkSubs.length;var btn=document.createElement('button');btn.textContent='نسخ وإغلاق';btn.onclick=function(){ta.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s);box.remove()};box.appendChild(msg);box.appendChild(ta);box.appendChild(btn);document.body.appendChild(box);ta.select();if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s)})();";
+$("bookmarklet").value=BOOKMARKLET;
+
+$("themeBtn").onclick=function(){
+  settings.theme=settings.theme==="dark"?"light":"dark";
+  document.documentElement.setAttribute("data-theme",settings.theme);
+  $("themeBtn").textContent=settings.theme==="dark"?"نهاري":"ليلي";
+};
+$("playBtn").onclick=function(){
+  var parsed=parseVkInput($("vkUrl").value);
+  if(!parsed){setInputError("مش قادر أقرأ الرابط ده. الصق رابط فيديو VK مثل vkvideo.ru/video-123_456 أو كود التضمين iframe كامل.");return}
+  setInputError("");loadVideo(parsed);
+};
+$("vkUrl").addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))$("playBtn").click()});
+$("pasteBtn").onclick=pasteFromClipboard;
+$("pasteBtn2").onclick=pasteFromClipboard;
+$("localJumpBtn").onclick=function(){
+  $("local-player").scrollIntoView({behavior:"smooth",block:"start"});
+  setTimeout(function(){$("localFile").click()},450);
+};
+$("browseToggle").onclick=function(){
+  var box=$("browseBox"),open=box.hidden;
+  box.hidden=!open;
+  $("browseToggle").setAttribute("aria-expanded",String(open));
+  $("browseToggle").textContent=open?"إخفاء البحث في VK":"ابحث في VK وشغّل هنا";
+};
+$("browseBtn").onclick=function(){searchInSite($("browseQ").value)};
+$("browseFallbackBtn").onclick=function(){openVkSearch($("browseQ").value)};
+$("browseQ").addEventListener("keydown",function(e){if(e.key==="Enter")searchInSite($("browseQ").value)});
+[["أفلام","фильм смотреть онлайн"],["مسلسلات","сериал смотреть онлайн"],["كرتون","мультфильм"],
+ ["وثائقي","документальный фильм"],["رياضة","футбол матч"],["موسيقى","концерт музыка"]].forEach(function(pair){
+  var b=document.createElement("button");b.type="button";b.className="btn";b.textContent=pair[0];
+  b.onclick=function(){$("browseQ").value=pair[1];searchInSite(pair[1])};
+  $("chips").appendChild(b);
+});
+$("vkFrame").addEventListener("load",function(){S.playerLoaded=true;initVkApi()});
+$("hostBtn").onclick=function(){
+  var other=S.embedHost==="vkvideo.ru"?"vk.com":"vkvideo.ru";
+  S.triedHosts[S.embedHost]=1;
+  switchHost(other);
+  setNotice("بدّلت خادم المشغّل. لو الفيديو بدأ من الأول، اضغط «الفيديو بدأ دلوقتي من الأول» تحت عشان العربية تتظبط معاه.");
+};
+$("reloadBtn").onclick=function(){
+  if(!S.ref)return;
+  S.playerLoaded=false;player=null;S.playerNonce++;
+  $("vkFrame").src=embedUrl(S.ref,S.embedHost);
+  setNotice("بعيد تحميل المشغّل… لو لسه بيقول «الصفحة غير موجودة»، اضغط «بدّل خادم المشغّل».");
+  setTimeout(initVkApi,600);
+};
+$("back10").onclick=function(){seekTo(S.currentTime-10)};
+$("fwd10").onclick=function(){seekTo(S.currentTime+10)};
+$("togglePlayBtn").onclick=togglePlay;
+$("subsToggle").onclick=function(){
+  settings.showSubs=!settings.showSubs;
+  $("subsToggle").textContent=settings.showSubs?"إخفاء الترجمة":"إظهار الترجمة";
+  renderOverlay();
+};
+$("fullscreenBtn").onclick=function(){
+  var shell=$("playerShell");
+  try{
+    if(shell.requestFullscreen)shell.requestFullscreen();
+    else setNotice("ملء الشاشة مش متاح هنا — جرّب زر ملء الشاشة في مشغّل VK نفسه، بس العربية ممكن ما تظهرش جواه؛ ارجع هنا عشان تشوفها.");
+  }catch(e){setNotice("ملء الشاشة اتمنع هنا — جرّب زر ملء الشاشة في مشغّل VK نفسه.")}
+};
+$("miniBtn").onclick=function(){S.miniByUser=true;setMini(!S.mini)};
+$("pipBtn").onclick=requestPip;
+$("wakeBtn").onclick=toggleWakeLock;
+$("refetchBtn").onclick=function(){if(S.ref)loadVideo(S.ref,S.title)};
+$("settingsBtn").onclick=function(){
+  var box=$("settingsBox");box.hidden=!box.hidden;
+  $("settingsBtn").setAttribute("aria-expanded",String(!box.hidden));
+};
+$("retryBtn").onclick=function(){
+  var session=++S.session;S.startStamp=Date.now();
+  translateCues(S.cues,session);
+};
+$("fontSize").oninput=function(e){settings.fontSize=Number(e.target.value);$("fontSizeVal").textContent=settings.fontSize;renderOverlay()};
+$("bgOpacity").oninput=function(e){settings.bg=Number(e.target.value);$("bgVal").textContent=settings.bg;renderOverlay()};
+$("posBottom").onclick=function(){settings.position="bottom";$("posBottom").setAttribute("aria-pressed","true");$("posTop").setAttribute("aria-pressed","false");renderOverlay()};
+$("posTop").onclick=function(){settings.position="top";$("posTop").setAttribute("aria-pressed","true");$("posBottom").setAttribute("aria-pressed","false");renderOverlay()};
+$("showRussian").onchange=function(e){settings.showRussian=e.target.checked;renderOverlay()};
+function setOffset(v){settings.offset=Math.round(v*10)/10;$("offsetVal").textContent=(settings.offset>0?"+":"")+settings.offset.toFixed(1)+"s";renderOverlay()}
+$("offsetPlus").onclick=function(){setOffset(settings.offset+0.5)};
+$("offsetMinus").onclick=function(){setOffset(settings.offset-0.5)};
+$("offsetZero").onclick=function(){setOffset(0)};
+$("exportAr").onclick=function(){S.exportKind="ar";$("exportAr").setAttribute("aria-pressed","true");$("exportBi").setAttribute("aria-pressed","false")};
+$("exportBi").onclick=function(){S.exportKind="bi";$("exportBi").setAttribute("aria-pressed","true");$("exportAr").setAttribute("aria-pressed","false")};
+$("dlSrt").onclick=function(){downloadExport("srt")};
+$("dlVtt").onclick=function(){downloadExport("vtt")};
+$("copyAr").onclick=function(){copyText(S.cues.map(function(c,i){return sanitizeArabic(S.arabic[i],c.text)||repairMojibake(c.text)}).join("\n"),"اتنسخ نص الترجمة العربية.")};
+
+/* alternatives */
+$("altToggle").onclick=function(){
+  var box=$("altBox");box.hidden=!box.hidden;
+  $("altToggle").setAttribute("aria-expanded",String(!box.hidden));
+  $("altToggle").textContent=box.hidden?"ما اشتغلتش الترجمة تلقائيًا؟ بدائل يدوية":"إخفاء البدائل";
+};
+$("subPickBtn").onclick=function(){$("subFile").click()};
+$("subFile").onchange=function(e){
+  var file=e.target.files&&e.target.files[0];e.target.value="";
+  if(!file)return;
+  file.arrayBuffer().then(function(buf){useExternalCues(parseSubtitles(decodeVkBody(buf)),"ملف "+file.name)});
+};
+$("pasteSubsBtn").onclick=function(){
+  var raw=$("pasteSubs").value.trim();if(!raw)return;
+  try{
+    var parsed=JSON.parse(raw);
+    if(parsed.vkSubs&&parsed.vkSubs.length){useExternalCues(tidyCues(parsed.vkSubs),"ترجمة من صفحة VK");return}
+    if(parsed.urls&&parsed.urls.length){$("directUrl").value=parsed.urls[0];setNotice("لقيت رابط ملف ترجمة من صفحة VK وحطيته في خانة الرابط المباشر تحت — اضغط «اجلب من الرابط».");return}
+  }catch(e){}
+  if(/^https?:\/\/\S+$/.test(raw)){$("directUrl").value=raw;setNotice("ده رابط ملف — حطيته في خانة الرابط المباشر تحت، اضغط «اجلب من الرابط».");return}
+  useExternalCues(parseSubtitles(raw),"نص الترجمة الملصوق");
+};
+$("directBtn").onclick=function(){
+  var url=$("directUrl").value.trim();
+  if(!url){setError("الصق رابط ملف الترجمة المباشر الأول.");return}
+  S.stage="fetching";S.startStamp=Date.now();renderStatus();
+  fetchSubtitleFile(url).then(function(text){
+    var list=parseSubtitles(text);
+    if(!list.length)throw new Error("no cues");
+    useExternalCues(list,"ملف ترجمة من رابط مباشر");
+  }).catch(function(){
+    S.stage=S.cues.length?"ready":"error";renderStatus();
+    setError("المتصفح ما قدرش يجلب ملف الترجمة من الرابط ده (غالبًا الموقع مانع الجلب المباشر). نزّل الملف وارفعه من بديل الرفع فوق، أو الصق محتواه.");
+  });
+};
+$("copyBookmarklet").onclick=function(){copyText(BOOKMARKLET,"اتنسخ كود أداة الالتقاط.")};
+
+/* cues list */
+$("cuesToggle").onclick=function(){
+  var box=$("cuesBox");box.hidden=!box.hidden;
+  $("cuesToggle").setAttribute("aria-expanded",String(!box.hidden));
+  renderCues();
+};
+$("cuesAllBtn").onclick=function(){S.showAllCues=true;renderCues()};
+
+/* local file */
+var localUrl=null;
+$("localPickBtn").onclick=function(){$("localFile").click()};
+$("localFile").onchange=function(e){
+  var file=e.target.files&&e.target.files[0];e.target.value="";
+  if(!file)return;
+  if(localUrl)URL.revokeObjectURL(localUrl);
+  localUrl=URL.createObjectURL(file);
+  var v=$("localVideo");v.src=localUrl;
+  $("localName").textContent=file.name;
+  $("localBox").hidden=false;
+  $("localNoCues").hidden=S.cues.length>0;
+  setNotice("الملف المحلي بيشتغل من جهازك بس ومش بيترفع لأي خادم. الترجمة العربية هتظهر فوقه متزامنة.");
+  renderOverlay();
+};
+$("localVideo").addEventListener("timeupdate",renderOverlay);
+$("localVideo").addEventListener("loadedmetadata",function(e){e.target.playbackRate=S.localRate});
+[0.5,0.75,1,1.25,1.5,2].forEach(function(r){
+  var b=document.createElement("button");b.type="button";b.className="btn";b.textContent=r+"x";
+  b.setAttribute("aria-pressed",String(r===1));b.setAttribute("aria-label","سرعة "+r);
+  b.onclick=function(){
+    S.localRate=r;$("localVideo").playbackRate=r;
+    $("localRates").querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b))});
+  };
+  $("localRates").appendChild(b);
+});
+var localExtra=document.createElement("span");localExtra.className="row";
+localExtra.innerHTML='<button type="button" class="btn" id="localBack" aria-label="رجوع 10 ثوانٍ في الملف المحلي">⏪ 10ث</button>'+
+  '<button type="button" class="btn" id="localFwd" aria-label="تقديم 10 ثوانٍ في الملف المحلي">10ث ⏩</button>'+
+  '<button type="button" class="btn" id="localFs" aria-label="ملء شاشة الملف المحلي">⛶ ملء الشاشة</button>'+
+  '<button type="button" class="btn" id="localPip" aria-label="عائم فوق التطبيقات للملف المحلي">🗔 عائم PiP</button>';
+$("localRates").appendChild(localExtra);
+$("localBack").onclick=function(){var v=$("localVideo");v.currentTime=Math.max(0,v.currentTime-10)};
+$("localFwd").onclick=function(){var v=$("localVideo");v.currentTime+=10};
+$("localPip").onclick=requestPip;
+$("localFs").onclick=function(){
+  var v=$("localVideo");
+  try{if(v.parentElement.requestFullscreen)v.parentElement.requestFullscreen();else if(v.requestFullscreen)v.requestFullscreen()}
+  catch(e){setNotice("ملء الشاشة اتمنع هنا — جرّب زر ملء الشاشة في عناصر تحكم الفيديو.")}
+};
+
+/* keyboard */
+document.addEventListener("keydown",function(e){
+  var t=e.target;
+  if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;
+  if(!S.ref)return;
+  var k=e.key.toLowerCase();
+  if(k===" "||k==="k"){e.preventDefault();togglePlay()}
+  else if(k==="arrowright")seekTo(S.currentTime+10);
+  else if(k==="arrowleft")seekTo(S.currentTime-10);
+  else if(k==="f")$("fullscreenBtn").click();
+  else if(k==="m")setMini(!S.mini);
+  else if(k==="c")$("subsToggle").click();
+  else if(k==="[")setOffset(settings.offset-0.5);
+  else if(k==="]")setOffset(settings.offset+0.5);
+});
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="hidden"&&S.ref&&S.currentTime>3)saveHistory(S.ref,S.title,Math.floor(S.currentTime));
+  if(document.visibilityState==="visible"){
+    updateMediaSession();
+    if(S.playing&&player&&player.play){try{player.play()}catch(e){}}
+    if(S.wakeLock===null&&$("wakeBtn").getAttribute("aria-pressed")==="true")toggleWakeLock();
+  }
+});
+/* Auto mini-player when the player scrolls out of view (in-page float). */
+try{
+  var playerObserver=new IntersectionObserver(function(entries){
+    var e=entries[0];if(!e||!S.ref||S.miniByUser)return;
+    if(!e.isIntersecting&&S.playing)setMini(true);
+    else if(e.isIntersecting&&S.mini)setMini(false);
+  },{threshold:0.15});
+  playerObserver.observe($("playerWrap"));
+}catch(e){}
+
+/* deep link: ?v=<vk link or -oid_id> opens that video directly */
+(function(){
+  try{
+    var q=new URLSearchParams(window.location.search);
+    var v=q.get("v")||q.get("url")||q.get("video");
+    if(v){
+      var parsed=parseVkInput(v);
+      if(parsed){$("vkUrl").value=originalUrl(parsed);loadVideo(parsed)}
+    }
+  }catch(e){}
+})();
+renderStatus();
+</script>
+</body>
+</html>
