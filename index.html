@@ -76,7 +76,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-2</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-3</span></p>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
     </div>
     <label for="vkUrl" class="sr-only">رابط فيديو VK</label>
@@ -148,7 +148,9 @@ input[type="range"]{width:100%;min-height:2.5rem}
       <button type="button" class="btn" id="back10" aria-label="رجوع 10 ثوانٍ">⏪ 10ث</button>
       <button type="button" class="btn" id="togglePlayBtn">▶ تشغيل</button>
       <button type="button" class="btn" id="fwd10" aria-label="تقديم 10 ثوانٍ">10ث ⏩</button>
-      <button type="button" class="btn" id="subsToggle">إخفاء الترجمة</button>
+      <button type="button" class="btn" id="subsToggle" aria-pressed="true">إيقاف الترجمة</button>
+      <button type="button" class="btn" id="mismatchBtn">الترجمة غير مطابقة</button>
+      <button type="button" class="btn" id="switchSubBtn">بدّل نسخة الترجمة</button>
       <button type="button" class="btn" id="voiceBtn" aria-pressed="false">🔊 تشغيل الترجمة الصوتية</button>
       <button type="button" class="btn" id="fullscreenBtn">⛶ ملء الشاشة</button>
       <button type="button" class="btn" id="pipBtn">🗔 عائم فوق التطبيقات (PiP)</button>
@@ -157,6 +159,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
       <button type="button" class="btn" id="settingsBtn" aria-expanded="false">إعدادات الترجمة</button>
       <button type="button" class="btn" id="retryBtn" hidden>أعد ترجمة الناقص</button>
     </div>
+    <p class="small dim" id="subInfo" aria-live="polite" hidden></p>
     <p class="small dim" id="voiceStatus" aria-live="polite" hidden></p>
     <div class="card" id="settingsBox" hidden style="margin-top:.75rem">
       <label class="small" for="fontSize" style="display:block;font-weight:500">حجم الترجمة: <span id="fontSizeVal">20</span></label>
@@ -175,7 +178,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
         <button type="button" class="btn" id="offsetMinus" aria-label="تأخير الترجمة نصف ثانية">−0.5ث</button>
         <button type="button" class="btn" id="offsetZero">تصفير</button>
       </div>
-      <p class="xs dim">اختصارات لوحة المفاتيح: مسافة/K تشغيل، الأسهم ±10ث، F ملء شاشة، M مصغّر، C إخفاء الترجمة، [ ] إزاحة التوقيت.</p>
+      <p class="xs dim">اختصارات لوحة المفاتيح: مسافة/K تشغيل، الأسهم ±10ث، F ملء شاشة، M مصغّر، C إيقاف/تشغيل الترجمة، [ ] إزاحة التوقيت.</p>
     </div>
     <div class="card small" style="margin-top:.75rem;line-height:1.8">
       <h2>العائم فوق التطبيقات والتشغيل في الخلفية</h2>
@@ -475,7 +478,8 @@ var S={
   exportKind:"ar",history:[],cache:{},triedHosts:{},localRate:1,
   sourceLang:"ru",diag:[],anonToken:"",ownerId:"",image:"",relatedKind:"",
   autoMini:true,miniByUser:false,wakeLock:null,searchResults:[],
-  externalSource:"",voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false}
+  externalSource:"",subCandidates:[],subCandidateIdx:-1,subMatchNote:"",
+  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false}
 };
 function sourceName(lang){
   return lang==="ru"?"الروسية":lang==="en"?"الإنجليزية":lang==="ar"?"العربية":("بلغة "+(lang||"غير معروفة"));
@@ -853,41 +857,62 @@ function externalLangRank(lang){
   if(lang==="ru"||lang==="rus")return 2;
   return 9;
 }
-function validateExternalCues(cues,lang,duration){
-  if(!cues||cues.length<5)return false;
+function externalMatchInfo(cues,lang,duration,cand){
+  if(!cues||cues.length<5)return {ok:false,reason:"عدد الجمل قليل جدًا ("+(cues?cues.length:0)+")"};
   var ends=cues.map(function(c){return c.end}).sort(function(a,b){return a-b});
   var refEnd=ends[Math.floor((ends.length-1)*0.98)]||ends[ends.length-1];
-  if(duration>120){
-    var ratio=refEnd/duration;
-    if(ratio<0.72||ratio>1.12)return false;
-  }
+  var ratio=duration>0?refEnd/duration:0;
+  if(duration>120&&(ratio<0.72||ratio>1.12))
+    return {ok:false,refEnd:refEnd,ratio:ratio,reason:"آخر توقيت "+fmtTime(refEnd)+" لا يناسب مدة الفيديو "+fmtTime(duration)};
+  if(duration>600&&cues.length<40)
+    return {ok:false,refEnd:refEnd,ratio:ratio,reason:"عدد الجمل ("+cues.length+") قليل جدًا لفيديو طويل"};
   var sample=cues.slice(0,80).map(function(c){return c.text}).join(" ");
   var ar=(sample.match(/[\u0600-\u06FF]/g)||[]).length;
   var cyr=(sample.match(/[\u0400-\u04FF]/g)||[]).length;
   var lat=(sample.match(/[A-Za-z]/g)||[]).length;
-  if(lang==="ar")return ar>40&&ar>=lat*0.35;
-  if(lang==="ru")return cyr>40;
-  if(lang==="en")return lat>40&&ar<lat;
-  return true;
+  var langOk=lang==="ar"?(ar>40&&ar>=lat*0.35):lang==="ru"?cyr>40:lang==="en"?(lat>40&&ar<lat):true;
+  if(!langOk)return {ok:false,refEnd:refEnd,ratio:ratio,reason:"لغة الملف لا تطابق اللغة المعلنة"};
+  var strong=(cand&&cand.score>=50)&&(!duration||Math.abs(1-ratio)<=0.08);
+  return {ok:true,refEnd:refEnd,ratio:ratio,strong:strong,
+    note:strong?"مرشح خارجي اجتاز فحص العنوان/السنة والمدة (المطابقة ليست مؤكدة 100٪)":
+      "مرشح خارجي — فحص المطابقة ضعيف، جرّب «بدّل نسخة الترجمة» لو الكلام مش ماشي"};
 }
-function tryExternalCandidates(candidates,duration){
-  candidates=candidates.filter(function(c){return externalLangRank(c.lang)<9&&c.url})
-    .sort(function(a,b){
+function validateExternalCues(cues,lang,duration){
+  return externalMatchInfo(cues,lang,duration,null).ok;
+}
+function sortExternalCandidates(candidates){
+  var seen={};
+  return (candidates||[]).filter(function(c){
+      if(!c||externalLangRank(c.lang)>2||!c.url||seen[c.url])return false;
+      seen[c.url]=1;return true;
+    }).sort(function(a,b){
       return externalLangRank(a.lang)-externalLangRank(b.lang)||
         (b.score||0)-(a.score||0)||(b.downloads||0)-(a.downloads||0);
-    }).slice(0,8);
-  var i=0;
+    }).slice(0,10);
+}
+function downloadExternalCandidate(cand,duration){
+  diag("مرشح ترجمة خارجية "+cand.source+" "+sourceName(cand.lang),true,cand.release||"بفحصه");
+  return fetchSubtitleFile(cand.url).then(function(content){
+    var cues=parseSubtitles(content);
+    var match=externalMatchInfo(cues,cand.lang,duration,cand);
+    if(!match.ok)throw new Error("مرفوض لعدم المطابقة: "+match.reason);
+    diag("فحص مطابقة "+cand.source,true,cues.length+" جملة، آخر توقيت "+fmtTime(match.refEnd));
+    return {cues:cues,lang:cand.lang,externalSource:cand.source,
+      externalRelease:cand.release||"",matchNote:match.note,refEnd:match.refEnd};
+  });
+}
+function tryExternalCandidates(candidates,duration,startIdx){
+  candidates=sortExternalCandidates(candidates);
+  var order=[],n=candidates.length,first=startIdx||0;
+  for(var k=0;k<n;k++)order.push((first+k)%n);
+  var pos=0;
   function next(){
-    if(i>=candidates.length)return Promise.reject(new Error("لا توجد ترجمة خارجية مطابقة بما يكفي"));
-    var cand=candidates[i++];
-    diag("ترجمة خارجية "+cand.source+" "+sourceName(cand.lang),true,cand.release||"بجرّبها");
-    return fetchSubtitleFile(cand.url).then(function(content){
-      var cues=parseSubtitles(content);
-      if(!validateExternalCues(cues,cand.lang,duration))
-        throw new Error("عدد/مدة الجمل لا يطابق الفيديو ("+cues.length+" جملة)");
-      return {cues:cues,lang:cand.lang,externalSource:cand.source,externalRelease:cand.release||""};
+    if(pos>=order.length)return Promise.reject(new Error("كل مرشحي الترجمة الخارجية اترفضوا لعدم المطابقة أو فشل الجلب"));
+    var idx=order[pos++];
+    return downloadExternalCandidate(candidates[idx],duration).then(function(got){
+      got.candidates=candidates;got.candidateIdx=idx;return got;
     }).catch(function(err){
-      diag("ترجمة خارجية "+cand.source+" "+sourceName(cand.lang),false,String(err&&err.message||err).slice(0,100));
+      diag("مرشح مرفوض",false,String(err&&err.message||err).slice(0,130)+" — بجرّب اللي بعده");
       return next();
     });
   }
@@ -1282,6 +1307,86 @@ if("speechSynthesis" in window&&window.speechSynthesis.addEventListener){
   });
 }
 
+function updateSubInfo(){
+  var info=$("subInfo"),sw=$("switchSubBtn"),mis=$("mismatchBtn"),tog=$("subsToggle");
+  if(tog){
+    tog.textContent=settings.showSubs?"إيقاف الترجمة":"تشغيل الترجمة";
+    tog.setAttribute("aria-pressed",String(!!settings.showSubs));
+  }
+  if(sw)sw.disabled=!(S.subCandidates&&S.subCandidates.length>1);
+  if(mis)mis.disabled=!S.cues.length;
+  if(!info)return;
+  if(!S.cues.length){info.hidden=true;info.textContent="";return}
+  var ends=S.cues.map(function(c){return c.end}).sort(function(a,b){return a-b});
+  var plausible=S.duration>0?ends.filter(function(e){return e<=S.duration*1.12}):ends;
+  var refEnd=plausible.length?plausible[plausible.length-1]:(ends[Math.floor((ends.length-1)*0.98)]||ends[ends.length-1]);
+  var candText=(S.subCandidates&&S.subCandidates.length)?
+    " • النسخة "+(S.subCandidateIdx+1)+" من "+S.subCandidates.length:"";
+  info.hidden=false;
+  info.textContent="مصدر الترجمة: "+(S.externalSource||"VK")+" • "+S.cues.length+" جملة • آخر توقيت "+fmtTime(refEnd)+candText+
+    (S.subMatchNote?" • "+S.subMatchNote:"")+
+    " • لو التوقيت متقدم/متأخر، ظبط الإزاحة ± من إعدادات الترجمة.";
+}
+function applyExternalResult(ext,session){
+  S.sourceLang=ext.lang;S.isAuto=false;S.externalSource=ext.externalSource;
+  S.subCandidates=ext.candidates||[];S.subCandidateIdx=(typeof ext.candidateIdx==="number"?ext.candidateIdx:-1);
+  S.subMatchNote=ext.matchNote||"";
+  $("showSourceLabel").textContent="إظهار "+sourceName(S.sourceLang)+" مع العربي";
+  settings.showSubs=true;
+  startWithCues(ext.cues,session);
+  updateSubInfo();
+}
+function loadExternalCandidate(startIdx,reason){
+  stopVoice(true);
+  if(!S.subCandidates||!S.subCandidates.length){
+    setNotice("بدوّر على نسخ ترجمة خارجية بديلة بعنوان الفيديو…");
+    return fetchExternalSubtitles(S.title,S.duration).then(function(ext){
+      var session=++S.session;S.startStamp=Date.now();setError("");
+      applyExternalResult(ext,session);
+      setNotice(reason+" لقيت نسخة خارجية: "+ext.cues.length+" جملة "+sourceName(ext.lang)+" من "+ext.externalSource+". "+(ext.matchNote||""));
+    });
+  }
+  var session=++S.session;S.startStamp=Date.now();S.stage="fetching";setError("");renderStatus();
+  return tryExternalCandidates(S.subCandidates,S.duration,startIdx).then(function(ext){
+    if(session!==S.session)return;
+    applyExternalResult(ext,session);
+    setNotice(reason+" النسخة الحالية: "+ext.cues.length+" جملة "+sourceName(ext.lang)+" من "+ext.externalSource+
+      (ext.externalRelease?" — "+ext.externalRelease:"")+". "+(ext.matchNote||""));
+  }).catch(function(err){
+    if(session!==S.session)return;
+    S.stage=S.cues.length?"ready":"error";renderStatus();updateSubInfo();
+    setError("ما لقيتش نسخة ترجمة أخرى مطابقة بما يكفي. "+String(err&&err.message||err).slice(0,180));
+    showAlt();
+  });
+}
+function mismatchSubtitles(){
+  stopVoice(true);
+  var hadCandidates=S.subCandidates&&S.subCandidates.length>1;
+  var nextIdx=hadCandidates?(S.subCandidateIdx+1)%S.subCandidates.length:0;
+  /* Stop the wrong text immediately; do not keep showing another film. */
+  S.cues=[];S.arabic=[];S.progress={done:0,total:0};S.failedCount=0;
+  settings.showSubs=true;renderOverlay();updateSubInfo();
+  setNotice("أوقفت الترجمة الحالية والصوت فورًا لأنها غير مطابقة، وبجرّب نسخة أخرى…");
+  loadExternalCandidate(nextIdx,"بدّلت النسخة.").catch(function(err){
+    S.stage="error";renderStatus();updateSubInfo();
+    setError("أوقفت الترجمة غير المطابقة، لكن ما لقيتش بديلًا مطابقًا: "+String(err&&err.message||err).slice(0,180));
+    showAlt();
+  });
+}
+function switchSubtitles(){
+  stopVoice(true);
+  if(!S.subCandidates||S.subCandidates.length<2){
+    setNotice("مفيش نسخ خارجية بديلة محفوظة للفيديو ده، فبدوّر من جديد…");
+    loadExternalCandidate(0,"").catch(function(err){
+      setError("ما لقيتش نسخة بديلة: "+String(err&&err.message||err).slice(0,180));showAlt();
+    });
+    return;
+  }
+  var nextIdx=(S.subCandidateIdx+1)%S.subCandidates.length;
+  setNotice("أوقفت الصوت وببدّل نسخة الترجمة… الصوت مش هيشتغل تاني إلا لما تضغط زره.");
+  loadExternalCandidate(nextIdx,"بدّلت النسخة.");
+}
+
 /* ---------- rendering ---------- */
 function currentIdx(){return cueIndexAtDisplay(S.cues,S.currentTime+settings.offset)}
 function renderStatus(){
@@ -1307,6 +1412,7 @@ function renderStatus(){
     warn.hidden=false;warn.textContent="الترجمة لسه جزئية ("+S.progress.done+"/"+S.progress.total+") — الملف هيشمل النص الأصلي مكان الجمل اللي ما اترجمتش بعد.";
   }else warn.hidden=true;
   $("refetchBtn").hidden=!(S.ref&&S.stage==="error");
+  updateSubInfo();
   var sig=[!!S.ref,S.cues.length>0,S.jsApiOk,S.manual.playing,S.manual.rate].join("|");
   if(sig!==renderStatus._syncSig){renderStatus._syncSig=sig;renderSyncBox()}
 }
@@ -1546,13 +1652,13 @@ function loadVideo(ref,knownTitle){
   S.ref=ref;S.title=decodeEntities(knownTitle||"");S.cues=[];S.arabic=[];S.related=[];S.duration=0;S.isAuto=false;
   S.jsApiOk=false;S.apiEvents={count:0,last:""};S.fetchMs=null;S.firstMs=null;S.engine="";S.failedCount=0;
   S.diag=[];$("diagBox").hidden=true;$("diagList").innerHTML="";
-  S.sourceLang="ru";S.ownerId="";S.image="";S.relatedKind="";S.miniByUser=false;S.externalSource="";
+  S.sourceLang="ru";S.ownerId="";S.image="";S.relatedKind="";S.miniByUser=false;S.externalSource="";S.subCandidates=[];S.subCandidateIdx=-1;S.subMatchNote="";
   /* Every new video starts with Arabic visible at the bottom of the
      frame, above VK's controls — the user can still move/hide it. */
   settings.position="bottom";settings.showSubs=true;
   $("posBottom").setAttribute("aria-pressed","true");
   $("posTop").setAttribute("aria-pressed","false");
-  $("subsToggle").textContent="إخفاء الترجمة";
+  $("subsToggle").textContent="إيقاف الترجمة";$("subsToggle").setAttribute("aria-pressed","true");
   setError("");setNotice("");
   $("browseBox").hidden=true;$("browseToggle").setAttribute("aria-expanded","false");$("browseToggle").textContent="ابحث في VK وشغّل هنا";
   $("playerSection").hidden=false;$("howBox").hidden=true;
@@ -1602,11 +1708,9 @@ function loadVideo(ref,knownTitle){
       renderStatus();
       fetchExternalSubtitles(S.title,S.duration).then(function(ext){
         if(session!==S.session)return;
-        S.sourceLang=ext.lang;S.isAuto=false;S.externalSource=ext.externalSource;
-        $("showSourceLabel").textContent="إظهار "+sourceName(S.sourceLang)+" مع العربي";
         setError("");
-        setNotice("لقيت "+ext.cues.length+" جملة "+sourceName(ext.lang)+" من مصدر خارجي ("+ext.externalSource+(ext.externalRelease?" — "+ext.externalRelease:"")+"). التوقيت من نسخة خارجية وقد يحتاج إزاحة بسيطة من إعدادات الترجمة (+0.5ث / −0.5ث) لو العربية متقدمة أو متأخرة عن الكلام."+(ext.lang==="ar"?" الترجمة عربية جاهزة وهتظهر مباشرة.":" بترجمها للعربية، الأقرب لموضعك الأول."));
-        startWithCues(ext.cues,session);
+        setNotice("لقيت "+ext.cues.length+" جملة "+sourceName(ext.lang)+" من مصدر خارجي ("+ext.externalSource+(ext.externalRelease?" — "+ext.externalRelease:"")+"). "+(ext.matchNote||"")+" التوقيت قد يحتاج إزاحة بسيطة من إعدادات الترجمة (+0.5ث / −0.5ث). لو الكلام مش ماشي اضغط «الترجمة غير مطابقة» أو «بدّل نسخة الترجمة»."+(ext.lang==="ar"?" الترجمة عربية جاهزة وهتظهر مباشرة.":" بترجمها للعربية، الأقرب لموضعك الأول."));
+        applyExternalResult(ext,session);
       }).catch(function(extErr){
         if(session!==S.session)return;
         S.stage="error";
@@ -1615,8 +1719,9 @@ function loadVideo(ref,knownTitle){
       });
       return;
     }
-    setNotice("لقيت "+res.cues.length+" جملة "+sourceName(S.sourceLang)+(res.isAuto?" التلقائية من VK":"")+" — بترجمها للعربية، الأقرب لموضعك الأول.");
-    startWithCues(res.cues,session);
+    S.externalSource="VK";S.subCandidates=[];S.subCandidateIdx=-1;S.subMatchNote="مسار ترجمة من VK نفسه";
+    setNotice("لقيت "+res.cues.length+" جملة "+sourceName(S.sourceLang)+(res.isAuto?" التلقائية من VK":"")+" — بترجمها للعربية، الأقرب لموضعك الأول. لو مش مطابقة اضغط «الترجمة غير مطابقة» وهدوّر على نسخة خارجية.");
+    startWithCues(res.cues,session);updateSubInfo();
   }).catch(function(err){
     if(session!==S.session)return;
     if(S.title){
@@ -1625,10 +1730,8 @@ function loadVideo(ref,knownTitle){
       renderStatus();
       fetchExternalSubtitles(S.title,S.duration).then(function(ext){
         if(session!==S.session)return;
-        S.sourceLang=ext.lang;S.isAuto=false;S.externalSource=ext.externalSource;
-        $("showSourceLabel").textContent="إظهار "+sourceName(S.sourceLang)+" مع العربي";
-        setNotice("لقيت "+ext.cues.length+" جملة "+sourceName(ext.lang)+" من مصدر خارجي ("+ext.externalSource+"). التوقيت قد يحتاج إزاحة بسيطة من إعدادات الترجمة.");
-        startWithCues(ext.cues,session);
+        setNotice("لقيت "+ext.cues.length+" جملة "+sourceName(ext.lang)+" من مصدر خارجي ("+ext.externalSource+"). "+(ext.matchNote||"")+" التوقيت قد يحتاج إزاحة بسيطة من إعدادات الترجمة.");
+        applyExternalResult(ext,session);
       }).catch(function(){
         if(session!==S.session)return;
         S.stage="error";
@@ -1662,7 +1765,7 @@ function useExternalCues(list,label){
   cancelVoice(true);
   if(!list.length){setError("ما لقتش جمل ترجمة بتوقيتات في اللي دخلته.");return}
   var session=++S.session;
-  S.sourceLang=detectLang(list);S.isAuto=false;
+  S.sourceLang=detectLang(list);S.isAuto=false;S.externalSource=label;S.subCandidates=[];S.subCandidateIdx=-1;S.subMatchNote="نسخة يدوية اخترتها بنفسك";
   $("showSourceLabel").textContent="إظهار "+sourceName(S.sourceLang)+" مع العربي";
   setError("");S.stage="translating";S.startStamp=Date.now();S.firstMs=null;
   if(!S.ref){$("playerSection").hidden=false;$("howBox").hidden=true}
@@ -1928,9 +2031,12 @@ $("back10").onclick=function(){seekTo(S.currentTime-10)};
 $("fwd10").onclick=function(){seekTo(S.currentTime+10)};
 $("togglePlayBtn").onclick=togglePlay;
 $("voiceBtn").onclick=toggleVoice;
+$("mismatchBtn").onclick=mismatchSubtitles;
+$("switchSubBtn").onclick=switchSubtitles;
 $("subsToggle").onclick=function(){
   settings.showSubs=!settings.showSubs;
-  $("subsToggle").textContent=settings.showSubs?"إخفاء الترجمة":"إظهار الترجمة";
+  if(!settings.showSubs)stopVoice(true);
+  updateSubInfo();
   renderOverlay();
 };
 $("fullscreenBtn").onclick=function(){
