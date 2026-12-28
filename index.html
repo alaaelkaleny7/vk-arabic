@@ -88,7 +88,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-15</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-16</span></p>
       <button type="button" class="btn" id="installBtn">ثبّت على الشاشة الرئيسية</button>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
       <button type="button" class="btn" id="repairBtn" style="font-weight:700;border-color:var(--accent)">🛠️ إصلاح/تحديث الموقع</button>
@@ -537,7 +537,7 @@ var S={
   sourceLang:"ru",diag:[],anonToken:"",ownerId:"",image:"",relatedKind:"",
   autoMini:true,miniByUser:false,wakeLock:null,searchResults:[],
   externalSource:"",subCandidates:[],subCandidateIdx:-1,subMatchNote:"",
-  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,bufferSource:null,prefetch:null,source:"",testUntil:0,testSeq:0,testStatusUntil:0,autoRate:0,currentRate:0,lastAudioSeconds:0,lastAvailableSeconds:0,lastRateActual:false,lastRateRemaining:false,duckTimer:null,duckPlayer:null,vkVolumeAck:false,vkMuteAck:false,prevVkMuted:null,playerSrc:"",testAudio:null,duckStartedAt:0,duckWarned:false,audioCtx:null,gainNode:null,statusBase:"",speaker:"male",lastSpeakerIdx:-10,speakerByName:{},gapNextIdx:-1,gapCountdownSec:-1,gapConfirmKey:"",confirmAudio:null,confirmSeq:0}
+  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,watchdog:null,source:"",testUntil:0,testSeq:0,testStatusUntil:0,autoRate:0,currentRate:0,lastAudioSeconds:0,lastAvailableSeconds:0,lastRateActual:false,lastRateRemaining:false,duckTimer:null,duckPlayer:null,vkVolumeAck:false,vkMuteAck:false,prevVkMuted:null,playerSrc:"",testAudio:null,duckStartedAt:0,duckWarned:false,statusBase:"",speaker:"male",lastSpeakerIdx:-10,speakerByName:{},gapNextIdx:-1,gapCountdownSec:-1,gapConfirmKey:"",confirmAudio:null,confirmSeq:0}
 };
 function sourceName(lang){
   return lang==="ru"?"الروسية":lang==="en"?"الإنجليزية":lang==="ar"?"العربية":("بلغة "+(lang||"غير معروفة"));
@@ -1330,39 +1330,33 @@ function voiceBalanceText(){
 function refreshVoiceStatusBalance(){
   if(S.voice.statusBase)setVoiceStatus(S.voice.statusBase.split(" صوت الفيديو")[0]+voiceBalanceText());
 }
+function voiceElementVolume(){return Math.max(0.05,Math.min(1,settings.voiceGain/100))}
+function getVoiceAudio(){
+  /* One reusable media element for every spoken cue/test/confirmation.
+     No AudioContext in the playback path: a context created during
+     prefetch (outside a tap) stays suspended on Android Chrome and
+     silently swallows BufferSource/MediaElementSource audio while the
+     status line claims it is playing. A plain element cannot do that. */
+  if(!S.voice.audio){
+    var a=new Audio();
+    a.preload="auto";
+    S.voice.audio=a;
+  }
+  S.voice.audio.volume=voiceElementVolume();
+  return S.voice.audio;
+}
 function applyVoiceGain(){
-  if(S.voice.gainNode){
-    try{S.voice.gainNode.gain.value=settings.voiceGain/100}catch(e){}
-  }
-  if(S.voice.audio){try{S.voice.audio.volume=1}catch(e){}}
+  if(S.voice.audio){try{S.voice.audio.volume=voiceElementVolume()}catch(e){}}
 }
-function ensureVoiceAudioGraph(audio){
-  /* Online MP3s are played from local Blob URLs, so WebAudio can amplify
-     them without CORS taint. Gain is user-controlled (default 1.6). */
-  try{
-    var AC=window.AudioContext||window.webkitAudioContext;
-    if(!AC)return false;
-    if(!S.voice.audioCtx){
-      S.voice.audioCtx=new AC();
-      S.voice.gainNode=S.voice.audioCtx.createGain();
-      S.voice.gainNode.connect(S.voice.audioCtx.destination);
-    }
-    if(S.voice.audioCtx.state==="suspended")S.voice.audioCtx.resume();
-    applyVoiceGain();
-    if(audio&&!audio._voiceSource){
-      audio._voiceSource=S.voice.audioCtx.createMediaElementSource(audio);
-      audio._voiceSource.connect(S.voice.gainNode);
-    }
-    return true;
-  }catch(e){return false}
+function clearVoiceWatchdog(){
+  if(S.voice.watchdog){clearTimeout(S.voice.watchdog);S.voice.watchdog=null}
 }
-function closeVoiceAudioGraph(){
-  try{if(S.voice.gainNode)S.voice.gainNode.disconnect()}catch(e){}
-  S.voice.gainNode=null;
-  if(S.voice.audioCtx){
-    try{S.voice.audioCtx.close()}catch(e){}
-    S.voice.audioCtx=null;
-  }
+function haltVoiceElement(){
+  clearVoiceWatchdog();
+  var a=S.voice.audio;if(!a)return;
+  a.onplaying=null;a.onended=null;a.onerror=null;a.onloadedmetadata=null;
+  try{a.pause()}catch(e){}
+  try{a.removeAttribute("src");a.load()}catch(e){}
 }
 function applyOriginalVolume(){
   if(!S.voice.on)return;
@@ -1447,26 +1441,24 @@ function duckOriginalAudio(on){
   else if(!S.voice.on)releaseOriginalDucking();
 }
 function disposeVoiceAudio(audio){
-  if(!audio)return;
-  try{audio.pause()}catch(e){}
-  try{if(audio._voiceSource)audio._voiceSource.disconnect()}catch(e){}
-  audio._voiceSource=null;
-  try{audio.removeAttribute("src");audio.load()}catch(e){}
+  /* Kept for callers that used to own separate elements; the shared
+     element is only halted, never destroyed, so Android keeps its
+     unlocked-by-tap state for the next cue. */
+  if(audio&&audio===S.voice.audio)haltVoiceElement();
+  else if(audio){try{audio.pause()}catch(e){}}
 }
 function cancelVoice(reset){
   S.voice.seq++;
   if("speechSynthesis" in window){try{window.speechSynthesis.cancel()}catch(e){}}
-  disposeVoiceAudio(S.voice.audio);S.voice.audio=null;
-  if(S.voice.bufferSource){try{S.voice.bufferSource.onended=null;S.voice.bufferSource.stop()}catch(e){}try{S.voice.bufferSource.disconnect()}catch(e){}S.voice.bufferSource=null}
-  if(S.voice.prefetch){disposeVoiceAudio(S.voice.prefetch.audio);S.voice.prefetch=null}
+  haltVoiceElement();
   S.voice.speaking=false;
   if(reset){S.voice.lastIdx=-1;S.voice.lastText=""}
 }
 function stopVoice(disable){
   if(disable){S.voice.on=false;S.voice.gapConfirmKey="";S.voice.gapCountdownSec=-1;updateNextCueButton(null);
-    if(S.voice.confirmAudio){disposeVoiceAudio(S.voice.confirmAudio);S.voice.confirmAudio=null}}
+    S.voice.confirmAudio=null;S.voice.confirmSeq++}
   cancelVoice(true);
-  if(disable){releaseOriginalDucking();closeVoiceAudioGraph()}
+  if(disable){releaseOriginalDucking()}
   updateVoiceBtn();
   if(disable)setVoiceStatus("الترجمة الصوتية واقفة.");
 }
@@ -1679,7 +1671,7 @@ function voiceStillCurrent(seq,cueIdx){
 }
 function finishVoice(seq){
   if(seq!==S.voice.seq)return;
-  S.voice.speaking=false;S.voice.audio=null;S.voice.bufferSource=null;
+  S.voice.speaking=false;clearVoiceWatchdog();
   /* Keep the original ducked between cues while voice remains enabled,
      and immediately pick up the current cue so nothing waits or skips. */
   if(S.voice.on)setTimeout(function(){if(S.voice.on&&!S.voice.speaking)maybeSpeakArabic()},0);
@@ -1697,12 +1689,7 @@ function prefetchVoiceCue(idx){
   if(idx<0||idx>=S.cues.length||arabicVoice())return;
   var text=sanitizeArabic(S.arabic[idx],S.cues[idx].text);
   var chunks=splitVoiceText(stripSpeakerLabel(text||""));
-  if(!chunks.length)return;
-  chunks.forEach(function(chunk,i){
-    fetchVoiceBlob(chunk,i,chunks.length).then(function(url){
-      decodeVoiceUrl(url).catch(function(){});
-    }).catch(function(){});
-  });
+  chunks.forEach(function(chunk,i){fetchVoiceBlob(chunk,i,chunks.length).catch(function(){})});
 }
 function prefetchNextVoice(cueIdx){
   if(cueIdx===null||cueIdx===undefined)return;
@@ -1710,17 +1697,6 @@ function prefetchNextVoice(cueIdx){
   prefetchVoiceCue(cueIdx+2);
   prefetchVoiceCue(cueIdx+3);
   prefetchVoiceCue(cueIdx+4);
-}
-var voiceBufferCache={};
-function decodeVoiceUrl(url){
-  if(voiceBufferCache[url])return voiceBufferCache[url];
-  if(!ensureVoiceAudioGraph(null))return Promise.reject(new Error("WebAudio غير متاح"));
-  var promise=fetch(url).then(function(r){return r.arrayBuffer()}).then(function(buf){
-    return S.voice.audioCtx.decodeAudioData(buf.slice(0));
-  });
-  voiceBufferCache[url]=promise;
-  promise.catch(function(){delete voiceBufferCache[url]});
-  return promise;
 }
 function speakOnlineVoice(clean,rate,seq,cueIdx,gender){
   var chunks=splitVoiceText(clean);
@@ -1730,96 +1706,88 @@ function speakOnlineVoice(clean,rate,seq,cueIdx,gender){
   S.voice.source="online";
   setVoiceStatus("بجهّز الصوت العربي عبر الإنترنت…"+voiceBalanceText());
   startOriginalDucking();
-  function statusPlaying(){
-    setVoiceStatus("الترجمة الصوتية شغالة بصوت عربي عبر الإنترنت ("+(gender==="female"?"امرأة":"رجل")+"). اضغط الزر تاني للإيقاف فورًا."+voiceBalanceText());
-  }
-  function playElement(url,i,advancedRef){
-    var audio=new Audio();
-    audio.preload="auto";audio.volume=1;
-    audio.src=url;
-    S.voice.audio=audio;S.voice.speaking=true;S.voice.speakingSince=Date.now();
-    /* Fallback pitch shift: preservesPitch=false and playbackRate carries
-       the pitch factor. WebAudio path below compensates duration exactly. */
-    S.voice.currentRate=rate;audio.playbackRate=Math.max(0.7,Math.min(3.6,rate*pitch));
-    if("preservesPitch" in audio)audio.preservesPitch=false;
-    ensureVoiceAudioGraph(audio);applyVoiceGain();
-    audio.onloadedmetadata=function(){
-      if(advancedRef.done||seq!==S.voice.seq||cueIdx<0||!isFinite(audio.duration))return;
-      var avail=cueAvailableSeconds(cueIdx,voiceContext());
-      var remainChars=chunks.slice(i).join(" ").length;
-      var audioSeconds=audio.duration*remainChars/Math.max(1,chunks[i].length);
-      rate=recordActualVoiceRate(audioSeconds,avail,i>0);
-      S.voice.currentRate=rate;
-      audio.playbackRate=Math.max(0.7,Math.min(3.6,rate*pitch));
-      if(!audio.paused)statusPlaying();
-    };
-    audio.onended=function(){
-      if(advancedRef.done)return;advancedRef.done=true;
-      if(voiceStillCurrent(seq,cueIdx))playChunk(i+1);else finishVoice(seq);
-    };
-    audio.onerror=function(){
-      if(advancedRef.done||seq!==S.voice.seq)return;advancedRef.done=true;
-      failVoice(seq,"ملف الصوت اللي وصل ما اشتغلش في المتصفح.");
-    };
-    audio.onplaying=function(){
-      if(!voiceStillCurrent(seq,cueIdx)){disposeVoiceAudio(audio);finishVoice(seq);return}
-      statusPlaying();
-    };
-    var playPromise;
-    try{playPromise=audio.play()}catch(e){playPromise=null}
-    if(playPromise&&playPromise.catch)playPromise.catch(function(err){
-      if(advancedRef.done||seq!==S.voice.seq)return;
-      if(!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
-      advancedRef.done=true;
-      failVoice(seq,"المتصفح منع تشغيل ملف الصوت ("+String(err&&err.name||"خطأ تشغيل")+").");
-    });
+  function statusPlaying(extra){
+    setVoiceStatus("الترجمة الصوتية شغالة بصوت عربي عبر الإنترنت ("+(gender==="female"?"امرأة":"رجل")+"). اضغط الزر تاني للإيقاف فورًا."+(extra?" "+extra:"")+voiceBalanceText());
   }
   function playChunk(i){
     if(!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
     if(i>=chunks.length){finishVoice(seq);return}
-    S.voice.speaking=true;
-    var advancedRef={done:false};
+    S.voice.speaking=true;S.voice.speakingSince=Date.now();
+    if(i===0)prefetchNextVoice(cueIdx);
     fetchVoiceBlob(chunks[i],i,chunks.length).then(function(url){
-      if(advancedRef.done||seq!==S.voice.seq||!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
-      decodeVoiceUrl(url).then(function(buffer){
-        if(advancedRef.done||seq!==S.voice.seq||!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
-        try{
-          var source=S.voice.audioCtx.createBufferSource();
-          source.buffer=buffer;
-          /* detune shifts pitch; dividing playbackRate by the same factor
-             compensates duration, so cue timing stays aligned. */
-          source.detune.value=1200*Math.log(pitch)/Math.log(2);
-          var dynRate=rate;
-          if(cueIdx>=0&&buffer&&isFinite(buffer.duration)){
-            var avail=cueAvailableSeconds(cueIdx,voiceContext());
-            var remainChars=chunks.slice(i).join(" ").length;
-            var audioSeconds=buffer.duration*remainChars/Math.max(1,chunks[i].length);
-            dynRate=recordActualVoiceRate(audioSeconds,avail,i>0);
+      if(seq!==S.voice.seq||!voiceStillCurrent(seq,cueIdx)){finishVoice(seq);return}
+      var audio=getVoiceAudio();
+      var advanced=false,playing=false,retried=false;
+      function advance(){
+        if(advanced)return;advanced=true;clearVoiceWatchdog();
+        if(voiceStillCurrent(seq,cueIdx))playChunk(i+1);else finishVoice(seq);
+      }
+      function fail(detail){
+        if(advanced||seq!==S.voice.seq)return;advanced=true;clearVoiceWatchdog();
+        failVoice(seq,detail);
+      }
+      function startPlayback(isRetry){
+        if(advanced||seq!==S.voice.seq)return;
+        try{audio.pause()}catch(e){}
+        audio.src=url;
+        audio.volume=voiceElementVolume();
+        S.voice.currentRate=rate;
+        audio.playbackRate=Math.max(0.7,Math.min(3.6,rate*pitch));
+        if("preservesPitch" in audio)audio.preservesPitch=false;
+        try{audio.load()}catch(e){}
+        clearVoiceWatchdog();
+        /* Watchdog: a cue that never reaches 'playing' within 2s is
+           restarted once on the plain element path and the status says
+           so, instead of silent speaking=true forever. */
+        S.voice.watchdog=setTimeout(function(){
+          if(advanced||playing||seq!==S.voice.seq)return;
+          if(!retried){
+            retried=true;
+            setVoiceStatus("الصوت ما بدأش، فأعدت تشغيل الجملة بالمسار الاحتياطي…"+voiceBalanceText());
+            startPlayback(true);
+          }else{
+            fail("الصوت ما بدأش بعد إعادة التشغيل الاحتياطية؛ تأكد من الاتصال وصوت الجهاز.");
           }
-          S.voice.currentRate=dynRate;
-          source.playbackRate.value=Math.max(0.7,Math.min(MAX_VOICE_RATE/pitch*1.4,dynRate/pitch));
-          source.connect(S.voice.gainNode);
-          applyVoiceGain();
-          S.voice.bufferSource=source;
-          source.onended=function(){
-            if(advancedRef.done)return;advancedRef.done=true;
-            if(S.voice.bufferSource===source)S.voice.bufferSource=null;
-            if(voiceStillCurrent(seq,cueIdx))playChunk(i+1);else finishVoice(seq);
-          };
-          S.voice.speakingSince=Date.now();
-          source.start();
-          statusPlaying();
-        }catch(e){
-          playElement(url,i,advancedRef);
-        }
-      }).catch(function(){
-        if(!advancedRef.done&&seq===S.voice.seq&&voiceStillCurrent(seq,cueIdx))playElement(url,i,advancedRef);
-      });
+        },2000);
+        var pr;
+        try{pr=audio.play()}catch(e){pr=null}
+        if(pr&&pr.catch)pr.catch(function(err){
+          if(advanced||seq!==S.voice.seq||playing)return;
+          if(!voiceStillCurrent(seq,cueIdx)){advanced=true;clearVoiceWatchdog();finishVoice(seq);return}
+          if(!retried){
+            retried=true;
+            setVoiceStatus("المتصفح منع بدء الصوت، فأعدت تشغيل الجملة بالمسار الاحتياطي…"+voiceBalanceText());
+            startPlayback(true);
+          }else fail("المتصفح منع تشغيل ملف الصوت ("+String(err&&err.name||"خطأ تشغيل")+").");
+        });
+      }
+      audio.onloadedmetadata=function(){
+        if(advanced||seq!==S.voice.seq||cueIdx<0||!isFinite(audio.duration))return;
+        var avail=cueAvailableSeconds(cueIdx,voiceContext());
+        var remainChars=chunks.slice(i).join(" ").length;
+        var audioSeconds=audio.duration*remainChars/Math.max(1,chunks[i].length);
+        rate=recordActualVoiceRate(audioSeconds,avail,i>0);
+        S.voice.currentRate=rate;
+        audio.playbackRate=Math.max(0.7,Math.min(3.6,rate*pitch));
+        if(playing)statusPlaying(retried?"(أعدت تشغيلها بالمسار الاحتياطي)":"");
+      };
+      audio.onplaying=function(){
+        if(seq!==S.voice.seq)return;
+        if(!voiceStillCurrent(seq,cueIdx)){haltVoiceElement();finishVoice(seq);return}
+        playing=true;clearVoiceWatchdog();
+        statusPlaying(retried?"(أعدت تشغيلها بالمسار الاحتياطي)":"");
+      };
+      audio.onended=function(){advance()};
+      audio.onerror=function(){
+        if(advanced||seq!==S.voice.seq)return;
+        if(!retried){retried=true;startPlayback(true)}
+        else fail("ملف الصوت اللي وصل ما اشتغلش في المتصفح.");
+      };
+      startPlayback(false);
     }).catch(function(err){
-      if(advancedRef.done||seq!==S.voice.seq)return;advancedRef.done=true;
+      if(seq!==S.voice.seq)return;
       failVoice(seq,"خدمة الصوت العربي عبر الإنترنت ما ردّتش بملف صوت صالح ("+String(err&&err.message||err).slice(0,120)+").");
     });
-    if(i===0)prefetchNextVoice(cueIdx);
   }
   playChunk(0);
 }
@@ -1839,10 +1807,20 @@ function speakArabicText(clean,rate,seq,cueIdx,gender){
   S.voice.currentRate=Math.max(0.8,Math.min(MAX_VOICE_RATE,rate));utter.rate=S.voice.currentRate;
   utter.pitch=speakerPitch(gender);utter.volume=1;
   S.voice.speaking=true;S.voice.speakingSince=Date.now();
-  var settled=false;
-  utter.onend=function(){if(!settled){settled=true;finishVoice(seq)}};
+  var settled=false,started=false;
+  utter.onstart=function(){started=true;clearVoiceWatchdog()};
+  clearVoiceWatchdog();
+  S.voice.watchdog=setTimeout(function(){
+    if(settled||started||seq!==S.voice.seq)return;
+    settled=true;
+    try{window.speechSynthesis.cancel()}catch(e){}
+    setVoiceStatus("صوت الجهاز ما بدأش، فحوّلت للصوت العربي عبر الإنترنت…"+voiceBalanceText());
+    if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx,gender);
+    else finishVoice(seq);
+  },2000);
+  utter.onend=function(){if(!settled){settled=true;clearVoiceWatchdog();finishVoice(seq)}};
   utter.onerror=function(){
-    if(settled||seq!==S.voice.seq)return;settled=true;
+    if(settled||seq!==S.voice.seq)return;settled=true;clearVoiceWatchdog();
     if(voiceStillCurrent(seq,cueIdx))speakOnlineVoice(clean,rate,seq,cueIdx,gender);
     else finishVoice(seq);
   };
@@ -1887,15 +1865,12 @@ function speakGapConfirmation(info){
   var phrase="الترجمة الصوتية شغالة، منتظر الجملة التالية";
   var gender=settings.voiceGender==="female"?"female":"male";
   var seq=++S.voice.confirmSeq;
-  ensureVoiceAudioGraph(null);
-  if(S.voice.confirmAudio){disposeVoiceAudio(S.voice.confirmAudio);S.voice.confirmAudio=null}
   fetchVoiceBlob(phrase,0,1).then(function(url){
-    if(seq!==S.voice.confirmSeq||!S.voice.on)return;
-    var audio=new Audio();
-    audio.preload="auto";audio.volume=1;audio.src=url;
+    if(seq!==S.voice.confirmSeq||!S.voice.on||S.voice.speaking)return;
+    var audio=getVoiceAudio();
+    audio.src=url;audio.volume=voiceElementVolume();
     audio.playbackRate=speakerPitch(gender);
     if("preservesPitch" in audio)audio.preservesPitch=false;
-    ensureVoiceAudioGraph(audio);applyVoiceGain();
     S.voice.confirmAudio=audio;
     audio.onended=function(){if(S.voice.confirmAudio===audio)S.voice.confirmAudio=null};
     audio.onerror=function(){if(S.voice.confirmAudio===audio)S.voice.confirmAudio=null};
@@ -1976,14 +1951,13 @@ function maybeSpeakArabic(force){
     return;
   }
   S.voice.gapCountdownSec=-1;updateNextCueButton(null);
-  if(S.voice.confirmAudio){disposeVoiceAudio(S.voice.confirmAudio);S.voice.confirmAudio=null}
+  S.voice.confirmAudio=null;S.voice.confirmSeq++
   prefetchNextVoice(idx);
   if(!force&&idx===S.voice.lastIdx&&text===S.voice.lastText)return;
   if(!force&&S.voice.speaking&&S.voice.lastIdx>=0&&idx>S.voice.lastIdx&&
      Date.now()-(S.voice.speakingSince||0)<7000){
     /* Previous cue is still being spoken in full: speed it up instead of
        cutting it off. finishVoice() then starts this cue immediately. */
-    try{if(S.voice.bufferSource)S.voice.bufferSource.playbackRate.value=Math.min(4,S.voice.bufferSource.playbackRate.value*1.6)}catch(e){}
     try{if(S.voice.audio)S.voice.audio.playbackRate=Math.min(3.6,S.voice.audio.playbackRate*1.6)}catch(e){}
     return;
   }
@@ -2023,8 +1997,7 @@ function testVoiceGender(gender){
   var seq=++S.voice.testSeq;
   S.voice.testUntil=Date.now()+12000;
   setTestVoiceStatus("بجرّب صوت "+label+" دلوقتي…");
-  ensureVoiceAudioGraph(null);
-  if(S.voice.testAudio){disposeVoiceAudio(S.voice.testAudio);S.voice.testAudio=null}
+  cancelVoice(false);
   function restoreAfterTest(msg){
     if(seq!==S.voice.testSeq)return;
     S.voice.testAudio=null;S.voice.testUntil=0;S.voice.testStatusUntil=0;
@@ -2037,11 +2010,10 @@ function testVoiceGender(gender){
   }
   fetchVoiceBlob(phrase,0,1).then(function(url){
     if(seq!==S.voice.testSeq)return;
-    var audio=new Audio();
-    audio.preload="auto";audio.volume=1;audio.src=url;
+    var audio=getVoiceAudio();
+    audio.src=url;audio.volume=voiceElementVolume();
     audio.playbackRate=speakerPitch(gender);
     if("preservesPitch" in audio)audio.preservesPitch=false;
-    ensureVoiceAudioGraph(audio);applyVoiceGain();
     S.voice.testAudio=audio;
     audio.onplaying=function(){
       if(seq!==S.voice.testSeq)return;
@@ -2062,7 +2034,7 @@ function toggleVoice(){
   if(S.voice.on){stopVoice(true);return}
   S.voice.on=true;S.voice.lastIdx=-1;S.voice.lastText="";
   updateVoiceBtn();
-  ensureVoiceAudioGraph(null);
+  getVoiceAudio();
   startOriginalDucking();
   setVoiceStatus("بشغّل الترجمة الصوتية دلوقتي…"+voiceBalanceText());
   /* Start inside this click so Android Chrome unlocks audio immediately. */
