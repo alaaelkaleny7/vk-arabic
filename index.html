@@ -88,7 +88,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
 <main>
   <section aria-label="رابط الفيديو" style="margin-top:0">
     <div class="row" style="justify-content:space-between">
-      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-14</span></p>
+      <p class="small dim" style="margin:0;flex:1;min-width:12rem">الصق رابط فيديو VK الروسي، والترجمة العربية هتظهر فوقه متزامنة — حتى على سرعة 2x. <span class="xs" id="versionMark">إصدار 2026.12.28-15</span></p>
       <button type="button" class="btn" id="installBtn">ثبّت على الشاشة الرئيسية</button>
       <button type="button" class="btn" id="themeBtn">نهاري</button>
       <button type="button" class="btn" id="repairBtn" style="font-weight:700;border-color:var(--accent)">🛠️ إصلاح/تحديث الموقع</button>
@@ -207,6 +207,7 @@ input[type="range"]{width:100%;min-height:2.5rem}
         <button type="button" class="btn" id="testFemaleBtn">جرّب صوت امرأة</button>
       </div>
       <p class="small dim" id="voiceStatus" aria-live="polite" hidden style="margin:.35rem 0 0"></p>
+      <button type="button" class="btn" id="nextCueBtn" hidden style="margin-top:.5rem;font-weight:700">⏭ اذهب للجملة التالية</button>
       <button type="button" class="btn" id="voiceRetryBtn" hidden style="margin-top:.5rem;font-weight:700">🔊 إعادة محاولة الترجمة الصوتية</button>
     </div>
     <p class="small dim" id="subInfo" aria-live="polite" hidden></p>
@@ -536,7 +537,7 @@ var S={
   sourceLang:"ru",diag:[],anonToken:"",ownerId:"",image:"",relatedKind:"",
   autoMini:true,miniByUser:false,wakeLock:null,searchResults:[],
   externalSource:"",subCandidates:[],subCandidateIdx:-1,subMatchNote:"",
-  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,bufferSource:null,prefetch:null,source:"",testUntil:0,testSeq:0,testStatusUntil:0,autoRate:0,currentRate:0,lastAudioSeconds:0,lastAvailableSeconds:0,lastRateActual:false,lastRateRemaining:false,duckTimer:null,duckPlayer:null,vkVolumeAck:false,vkMuteAck:false,prevVkMuted:null,playerSrc:"",testAudio:null,duckStartedAt:0,duckWarned:false,audioCtx:null,gainNode:null,statusBase:"",speaker:"male",lastSpeakerIdx:-10,speakerByName:{}}
+  voice:{on:false,lastIdx:-1,lastText:"",speaking:false,prevLocalVolume:null,prevVkVolume:null,ducked:false,seq:0,audio:null,bufferSource:null,prefetch:null,source:"",testUntil:0,testSeq:0,testStatusUntil:0,autoRate:0,currentRate:0,lastAudioSeconds:0,lastAvailableSeconds:0,lastRateActual:false,lastRateRemaining:false,duckTimer:null,duckPlayer:null,vkVolumeAck:false,vkMuteAck:false,prevVkMuted:null,playerSrc:"",testAudio:null,duckStartedAt:0,duckWarned:false,audioCtx:null,gainNode:null,statusBase:"",speaker:"male",lastSpeakerIdx:-10,speakerByName:{},gapNextIdx:-1,gapCountdownSec:-1,gapConfirmKey:"",confirmAudio:null,confirmSeq:0}
 };
 function sourceName(lang){
   return lang==="ru"?"الروسية":lang==="en"?"الإنجليزية":lang==="ar"?"العربية":("بلغة "+(lang||"غير معروفة"));
@@ -1462,7 +1463,8 @@ function cancelVoice(reset){
   if(reset){S.voice.lastIdx=-1;S.voice.lastText=""}
 }
 function stopVoice(disable){
-  if(disable)S.voice.on=false;
+  if(disable){S.voice.on=false;S.voice.gapConfirmKey="";S.voice.gapCountdownSec=-1;updateNextCueButton(null);
+    if(S.voice.confirmAudio){disposeVoiceAudio(S.voice.confirmAudio);S.voice.confirmAudio=null}}
   cancelVoice(true);
   if(disable){releaseOriginalDucking();closeVoiceAudioGraph()}
   updateVoiceBtn();
@@ -1856,6 +1858,51 @@ function currentVoiceCue(){
   var text=idx>=0?sanitizeArabic(S.arabic[idx],S.cues[idx].text):"";
   return {ctx:ctx,idx:idx,text:text||""};
 }
+function nextVoiceCueInfo(ctx){
+  ctx=ctx||voiceContext();
+  var vt=voiceTime(ctx),lo=0,hi=S.cues.length-1,next=-1;
+  while(lo<=hi){var mid=(lo+hi)>>1;if(S.cues[mid].start>vt){next=mid;hi=mid-1}else lo=mid+1}
+  if(next<0)return null;
+  var videoSeconds=Math.max(0,S.cues[next].start-vt);
+  return {idx:next,start:S.cues[next].start,videoSeconds:videoSeconds,
+    wallSeconds:videoSeconds/Math.max(0.25,ctx.rate||1),ctx:ctx};
+}
+function updateNextCueButton(info){
+  var btn=$("nextCueBtn");if(!btn)return;
+  var show=!!(info&&S.cues.length&&info.wallSeconds>10);
+  btn.hidden=!show;
+  if(show){
+    S.voice.gapNextIdx=info.idx;
+    btn.textContent="⏭ اذهب للجملة التالية عند "+fmtTime(info.start)+" (بعد "+Math.ceil(info.wallSeconds)+" ثانية)";
+  }else S.voice.gapNextIdx=-1;
+}
+function speakGapConfirmation(info){
+  /* One spoken confirmation per activation in a dialogue gap, so a long
+     song/silence does not look like broken voice translation. Uses the
+     same element-playback path as the male/female test buttons. */
+  if(!info)return;
+  var key=info.idx+":"+info.start;
+  if(S.voice.gapConfirmKey===key)return;
+  S.voice.gapConfirmKey=key;
+  var phrase="الترجمة الصوتية شغالة، منتظر الجملة التالية";
+  var gender=settings.voiceGender==="female"?"female":"male";
+  var seq=++S.voice.confirmSeq;
+  ensureVoiceAudioGraph(null);
+  if(S.voice.confirmAudio){disposeVoiceAudio(S.voice.confirmAudio);S.voice.confirmAudio=null}
+  fetchVoiceBlob(phrase,0,1).then(function(url){
+    if(seq!==S.voice.confirmSeq||!S.voice.on)return;
+    var audio=new Audio();
+    audio.preload="auto";audio.volume=1;audio.src=url;
+    audio.playbackRate=speakerPitch(gender);
+    if("preservesPitch" in audio)audio.preservesPitch=false;
+    ensureVoiceAudioGraph(audio);applyVoiceGain();
+    S.voice.confirmAudio=audio;
+    audio.onended=function(){if(S.voice.confirmAudio===audio)S.voice.confirmAudio=null};
+    audio.onerror=function(){if(S.voice.confirmAudio===audio)S.voice.confirmAudio=null};
+    var pr;try{pr=audio.play()}catch(e){pr=null}
+    if(pr&&pr.catch)pr.catch(function(){if(S.voice.confirmAudio===audio)S.voice.confirmAudio=null});
+  }).catch(function(){});
+}
 var MAX_VOICE_RATE=3;
 function cueAvailableSeconds(idx,ctx){
   var cue=S.cues[idx];if(!cue)return 0;
@@ -1913,15 +1960,23 @@ function maybeSpeakArabic(force){
   var got=currentVoiceCue(),ctx=got.ctx,idx=got.idx,text=got.text;
   if(!ctx.playing){cancelVoice(true);return}
   if(idx<0||!text){
-    /* Silence with a reason: no cue here, prefetch the upcoming ones. */
-    var vt=voiceTime(ctx),next=-1;
-    for(var i=0;i<S.cues.length;i++){if(S.cues[i].start>vt){next=i;break}}
-    if(next>=0&&(S.cues[next].start-vt)<=Math.max(8,8*ctx.rate)){prefetchVoiceCue(next);prefetchVoiceCue(next+1);prefetchVoiceCue(next+2);prefetchVoiceCue(next+3)}
-    if(!S.voice.speaking&&!/منتظر الجملة/.test(S.voice.statusBase||"")){
-      setVoiceStatus("لا توجد جملة الآن، الصوت منتظر الجملة التالية"+(next>=0?" عند "+fmtTime(S.cues[next].start):"")+"."+voiceBalanceText());
+    /* Silence with a reason and a live countdown: long dialogue gaps
+       (e.g. a song) must not look like broken voice translation. */
+    var info=nextVoiceCueInfo(ctx);
+    updateNextCueButton(info);
+    if(info&&info.wallSeconds<=20){prefetchVoiceCue(info.idx);prefetchVoiceCue(info.idx+1);prefetchVoiceCue(info.idx+2);prefetchVoiceCue(info.idx+3)}
+    if(!S.voice.speaking){
+      var remain=info?Math.ceil(info.wallSeconds):-1;
+      if(remain!==S.voice.gapCountdownSec||!/منتظر الجملة/.test(S.voice.statusBase||"")){
+        S.voice.gapCountdownSec=remain;
+        setVoiceStatus("الترجمة الصوتية شغالة، منتظر الجملة التالية"+
+          (info?" عند "+fmtTime(info.start)+" — باقي "+remain+" ثانية":"")+"."+voiceBalanceText());
+      }
     }
     return;
   }
+  S.voice.gapCountdownSec=-1;updateNextCueButton(null);
+  if(S.voice.confirmAudio){disposeVoiceAudio(S.voice.confirmAudio);S.voice.confirmAudio=null}
   prefetchNextVoice(idx);
   if(!force&&idx===S.voice.lastIdx&&text===S.voice.lastText)return;
   if(!force&&S.voice.speaking&&S.voice.lastIdx>=0&&idx>S.voice.lastIdx&&
@@ -2017,6 +2072,15 @@ function toggleVoice(){
     return;
   }
   cancelVoice(false);
+  var info=got.ctx.playing?nextVoiceCueInfo(got.ctx):null;
+  if(info){
+    updateNextCueButton(info);
+    S.voice.gapCountdownSec=Math.ceil(info.wallSeconds);
+    setVoiceStatus("الترجمة الصوتية شغالة، منتظر الجملة التالية عند "+fmtTime(info.start)+
+      " — باقي "+Math.ceil(info.wallSeconds)+" ثانية."+voiceBalanceText());
+    if(info.wallSeconds>4)speakGapConfirmation(info);
+    return;
+  }
   var seq=S.voice.seq;
   S.voice.testUntil=Date.now()+2500;
   speakArabicText("الترجمة الصوتية تعمل الآن",1,seq,-1,settings.voiceGender==="female"?"female":"male");
@@ -2185,7 +2249,8 @@ function renderOverlay(){
       ll.innerHTML=lar?esc(lar):'<span dir="ltr" style="font-weight:500;opacity:.9">'+esc(lru)+"</span>";
     }else lov.hidden=true;
   }
-  maybeSpeakArabic();
+  if(S.voice.on)maybeSpeakArabic();
+  else if(S.cues.length)updateNextCueButton(nextVoiceCueInfo());
 }
 function renderSyncBox(){
   var box=$("syncBox");
@@ -3029,7 +3094,7 @@ try{
    A phone can keep an old shell or bad saved voice settings while a clean
    browser works. Repair clears only this site's caches + voice settings,
    keeps the current video to resume, and reloads once with a cache-buster. */
-var SHELL_VERSION="2026.12.28-14";
+var SHELL_VERSION="2026.12.28-15";
 function clearSiteCaches(){
   var jobs=[];
   if("caches" in window)jobs.push(caches.keys().then(function(keys){
@@ -3060,6 +3125,22 @@ function repairSite(){
 }
 (function(){
   var btn=$("repairBtn");if(btn)btn.onclick=repairSite;
+  var ncb=$("nextCueBtn");if(ncb)ncb.onclick=function(){
+    var info=nextVoiceCueInfo();if(!info)return;
+    var target=Math.max(0,info.start-settings.offset-settings.voiceOffset+0.05);
+    var lv=$("localVideo");
+    cancelVoice(true);S.voice.gapCountdownSec=-1;updateNextCueButton(null);
+    if(lv&&!$("localBox").hidden&&lv.src){
+      try{lv.currentTime=target;var pr=lv.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}
+      S.currentTime=target;renderOverlay();
+    }else{
+      seekTo(target);
+      S.playing=true;S.manual.on=true;S.manual.playing=true;S.manual.base=target;S.manual.stamp=Date.now();
+      if(player&&player.play){try{player.play()}catch(e){}}
+      syncPlayBtn();renderOverlay();
+    }
+    if(S.voice.on)maybeSpeakArabic(true);
+  };
   var vrb=$("voiceRetryBtn");if(vrb)vrb.onclick=function(){
     vrb.hidden=true;
     if(!S.voice.on){toggleVoice();return}
@@ -3071,7 +3152,7 @@ function repairSite(){
        sessionStorage.getItem("vkArabicShellCleaned")!==SHELL_VERSION){
       sessionStorage.setItem("vkArabicShellCleaned",SHELL_VERSION);
       if("caches" in window)caches.keys().then(function(keys){
-        return Promise.all(keys.filter(function(k){return k.indexOf("v13")<0})
+        return Promise.all(keys.filter(function(k){return k.indexOf("v15")<0})
           .map(function(k){return caches.delete(k)}));
       }).then(function(){
         try{localStorage.setItem("vkArabicShellVersion",SHELL_VERSION)}catch(e){}
